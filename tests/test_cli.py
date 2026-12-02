@@ -4,6 +4,7 @@ as a table."""
 from __future__ import annotations
 
 import io
+from pathlib import Path
 
 import polars as pl
 import pytest
@@ -26,20 +27,31 @@ def test_without_arguments_every_set_is_listed(
     assert "confidence_alpha (c:): 26 entries, coverage only" in output
 
 
+@pytest.fixture(autouse=True)
+def wide_terminal(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A terminal wide enough that no table cell wraps."""
+    monkeypatch.setenv("COLUMNS", "200")
+
+
+def _words(text: str) -> str:
+    """The printed tables with every run of spaces and rules collapsed to one space."""
+    return " ".join(text.replace("\u2500", " ").split())
+
+
 def test_check_fails_when_a_level_misses_a_required_field(
     toy_set: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """FragPipe names no protein group, so the check exits 1."""
     assert _run("check", toy_set) == 1
-    output = capsys.readouterr().out
-    assert "FAIL  FragPipe 22\u201323 peptidoform_ion: missing group required" in output
-    assert "PASS  DIA-NN 2.x peptidoform_ion" in output
+    output = _words(capsys.readouterr().out)
+    assert "FAIL FragPipe 22\u201323 peptidoform_ion group" in output
+    assert "PASS DIA-NN 2.x peptidoform_ion" in output
 
 
 def test_a_set_without_requirements_never_fails(capsys: pytest.CaptureFixture[str]) -> None:
     """Coverage-only sets list their levels without a verdict."""
     assert _run("check", "confidence_alpha") == 0
-    assert "----  DIA-NN 2.x peptidoform_ion" in capsys.readouterr().out
+    assert "---- DIA-NN 2.x peptidoform_ion" in _words(capsys.readouterr().out)
 
 
 def test_software_shows_every_field_and_its_column(
@@ -47,12 +59,48 @@ def test_software_shows_every_field_and_its_column(
 ) -> None:
     """The vendor's own fields, their qualifiers, the app that writes one and what to run."""
     _run("check", toy_set, "fragpipe")
-    output = capsys.readouterr().out
-    assert "charge [origin=vendor] required: Charge" in output
-    assert "decoy [origin=vendor] optional: apb_Decoy" in output
-    assert "group required: missing" in output
-    assert "(apb-fasta; run `apb-fasta verify-peptides`)" in output
+    output = _words(capsys.readouterr().out)
+    assert "charge origin=vendor required Charge" in output
+    assert "decoy origin=vendor optional apb_Decoy" in output
+    assert "group required missing" in output
+    assert "apb-fasta; run `apb-fasta verify-peptides`" in output
     assert "DIA-NN" not in output
+
+
+def test_check_as_markdown_tables_each_rule_level(
+    toy_set: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """One row per rule level, its missing fields sorted by requirement; the exit code stays."""
+    assert _run("check", toy_set, "--format", "md") == 1
+    output = capsys.readouterr().out
+    assert output.startswith(
+        f"# {toy_set}: coverage by APB2's packaged rules, failing on required\n"
+    )
+    assert "| FAIL | FragPipe | 22\u201323 | peptidoform_ion | `group` |" in output
+    assert "| PASS | DIA-NN | 2.x | peptidoform_ion |  |  |  |" in output
+
+
+def test_fail_on_recommended_fails_a_level_that_only_warned(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """FragPipe misses abundance_alpha's recommended intensity: WARN by default, FAIL here."""
+    assert _run("check", "abundance_alpha", "--format", "md") == 0
+    assert "| WARN | FragPipe | 22\u201323 | peptidoform_ion |" in capsys.readouterr().out
+    assert _run("check", "abundance_alpha", "--fail-on", "recommended", "--format", "md") == 1
+    output = capsys.readouterr().out
+    assert "failing on recommended" in output
+    assert "`apb-catalog check abundance_alpha --fail-on recommended --format md`" in output
+    assert "| FAIL | FragPipe | 22\u201323 | peptidoform_ion |" in output
+
+
+def test_check_of_one_software_as_markdown_writes_its_fields(toy_set: str, tmp_path: Path) -> None:
+    """With SOFTWARE and --output, one table of fields per level goes to the file."""
+    page = tmp_path / "coverage.md"
+    assert _run("check", toy_set, "fragpipe", "--format", "md", "--output", str(page)) == 1
+    text = page.read_text(encoding="utf-8")
+    assert "## FAIL FragPipe 22\u201323 peptidoform_ion" in text
+    assert "| `charge` | origin=vendor | required | `Charge` |" in text
+    assert "| `group` |  | required | missing |" in text
 
 
 MEANING = ["software", "version", "level", "slot", "table", "name", "key", "kind"]

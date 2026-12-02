@@ -46,6 +46,8 @@ With pandas, on the MuData or AnnData object APB2 wrote, the same keys return An
 ```bash
 apb-catalog                       # every set
 apb-catalog check SET_NAME        # FAIL, WARN or PASS per packaged rule level; ---- for a set without requirements
+apb-catalog check SET_NAME --format md --output coverage.md   # the same as a Markdown page
+apb-catalog check SET_NAME --fail-on recommended          # fail on missing recommended fields too
 ```
 
 ## Development

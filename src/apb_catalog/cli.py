@@ -9,6 +9,10 @@ from typing import Literal
 
 import polars as pl
 from cyclopts import App
+from rich import box
+from rich.console import Console
+from rich.table import Table
+from rich.text import Text
 
 from apb_catalog.api import catalog_table, rule_coverage, sets
 
@@ -17,8 +21,6 @@ app = App(
     help="List APB catalog sets, check the packaged APB2 rules against one, and print one as a table",
     help_on_error=True,
 )
-
-_LABELS = {"fail": "FAIL", "warn": "WARN", "pass": "PASS"}
 
 
 @app.default
@@ -32,13 +34,26 @@ def overview() -> int:
 
 
 @app.command
-def check(set_name: str, software: str | None = None, /) -> int:
-    """Check every packaged rule level against SET_NAME; exit 1 when one misses a required field.
+def check(
+    set_name: str,
+    software: str | None = None,
+    /,
+    *,
+    fail_on: Literal["required", "recommended", "optional"] = "required",
+    format: Literal["text", "md"] = "text",
+    output: Path | None = None,
+) -> int:
+    """Check every packaged rule level against SET_NAME; exit 1 when one fails.
 
-    Each line is FAIL, WARN or PASS with the rule level and its unsupported fields; levels the
-    set sets no requirements for are left out, and a set without any requirements prints ----
-    for every level. With SOFTWARE, only that software's rules, each with every field and the
-    name of the field answering it.
+    A level fails when it misses a field of the ``--fail-on`` requirement or a stricter one:
+    by default a required field, with ``recommended`` a required or recommended one, with
+    ``optional`` any. Below that, a missing recommended field warns.
+
+    One table row per rule level: FAIL, WARN or PASS and the fields it misses, by requirement;
+    levels the set sets no requirements for are left out, and a set without any requirements
+    shows ---- for every level. With SOFTWARE, one table per level of that software's rules,
+    with every field and the column answering it. ``--format md`` writes the same tables as a
+    Markdown page. Written to standard output, or to ``--output``.
     """
     try:
         coverage = rule_coverage(set_name)
@@ -56,13 +71,159 @@ def check(set_name: str, software: str | None = None, /) -> int:
             return 2
     if coverage.get_column("verdict").is_not_null().any():
         coverage = coverage.filter(pl.col("verdict").is_not_null())
-    levels = coverage.group_by(["software", "version", "level"], maintain_order=True)
-    for (name, version, level), rows in levels:
-        print(_summary(f"{name} {version} {level}", rows))
-        if software is not None:
-            for row in rows.iter_rows(named=True):
-                print(f"    {_field(row)}")
-    return 1 if (coverage.get_column("verdict") == "fail").any() else 0
+    levels = list(coverage.group_by(["software", "version", "level"], maintain_order=True))
+    verdicts = [_verdict(rows, fail_on) for _, rows in levels]
+    if format == "md":
+        page = _markdown(set_name, software, fail_on, levels, verdicts)
+        if output is None:
+            sys.stdout.write(page)
+        else:
+            output.write_text(page, encoding="utf-8")
+    elif output is None:
+        _print_tables(Console(), software, levels, verdicts)
+    else:
+        with output.open("w", encoding="utf-8") as handle:
+            _print_tables(Console(file=handle, width=200), software, levels, verdicts)
+    return 1 if "FAIL" in verdicts else 0
+
+
+_REQUIREMENTS = ("required", "recommended", "optional")
+_STYLES = {"FAIL": "bold red", "WARN": "yellow", "PASS": "green", "----": "dim"}
+_MISSING_STYLES = {"required": "bold red", "recommended": "yellow", "optional": "dim"}
+
+type Levels = list[tuple[tuple[object, ...], pl.DataFrame]]
+
+
+def _print_tables(
+    console: Console, software: str | None, levels: Levels, verdicts: list[str]
+) -> None:
+    """The check as terminal tables: one of rule levels, or with SOFTWARE one of fields per level."""
+    if software is None:
+        table = Table(box=box.SIMPLE_HEAD)
+        for header in ("Verdict", "Software", "Version", "Level"):
+            table.add_column(header, no_wrap=True)
+        for requirement in _REQUIREMENTS:
+            table.add_column(f"Missing {requirement}", style=_MISSING_STYLES[requirement])
+        for ((name, version, level), rows), verdict in zip(levels, verdicts, strict=True):
+            table.add_row(
+                Text(verdict, style=_STYLES[verdict]),
+                str(name),
+                str(version),
+                str(level),
+                *(", ".join(keys) for keys in _missing(rows)),
+            )
+        console.print(table)
+        return
+    for ((name, version, level), rows), verdict in zip(levels, verdicts, strict=True):
+        title = Text.assemble((verdict, _STYLES[verdict]), f"  {name} {version} {level}")
+        table = Table(title=title, title_justify="left", box=box.SIMPLE_HEAD)
+        for header in ("Field", "Qualifiers", "Requirement", "Column"):
+            table.add_column(header)
+        for row in rows.iter_rows(named=True):
+            key, qualifiers, requirement, column, notes = _field_cells(row)
+            if column is None:
+                cell = Text("missing", style=_MISSING_STYLES.get(requirement, "dim"))
+            else:
+                cell = Text.assemble(column, (f"  {notes}" if notes else "", "dim"))
+            table.add_row(key, qualifiers, requirement, cell)
+        console.print(table)
+
+
+def _markdown(
+    set_name: str, software: str | None, fail_on: str, levels: Levels, verdicts: list[str]
+) -> str:
+    """A Markdown page of the check: one table of rule levels, or one table of fields per level."""
+    command = " ".join(
+        [
+            "apb-catalog check",
+            set_name,
+            *([software] if software else []),
+            *([f"--fail-on {fail_on}"] if fail_on != "required" else []),
+            "--format md",
+        ]
+    )
+    failing = {
+        "required": "a required field",
+        "recommended": "a required or recommended field",
+        "optional": "any field",
+    }[fail_on]
+    warning = " WARN: a recommended one;" if fail_on == "required" else ""
+    lines = [
+        f"# {set_name}: coverage by APB2's packaged rules, failing on {fail_on}",
+        "",
+        f"Written by `{command}`. FAIL: a rule level misses {failing};{warning} PASS: none;"
+        " ----: the set states no requirements.",
+        "",
+    ]
+    if software is None:
+        lines += [
+            "| Verdict | Software | Version | Level | Missing required | Missing recommended"
+            " | Missing optional |",
+            "| --- | --- | --- | --- | --- | --- | --- |",
+        ]
+        for ((name, version, level), rows), verdict in zip(levels, verdicts, strict=True):
+            cells = [", ".join(f"`{key}`" for key in keys) for keys in _missing(rows)]
+            lines.append(_row([verdict, str(name), str(version), str(level), *cells]))
+        return "\n".join(lines) + "\n"
+    for ((name, version, level), rows), verdict in zip(levels, verdicts, strict=True):
+        lines += [
+            f"## {verdict} {name} {version} {level}",
+            "",
+            "| Field | Qualifiers | Requirement | Column |",
+            "| --- | --- | --- | --- |",
+        ]
+        for row in rows.iter_rows(named=True):
+            key, qualifiers, requirement, column, notes = _field_cells(row)
+            cell = "missing" if column is None else f"`{column}`" + (f" ({notes})" if notes else "")
+            lines.append(_row([f"`{key}`" if row["key"] else key, qualifiers, requirement, cell]))
+        lines.append("")
+    return "\n".join(lines)
+
+
+def _verdict(rows: pl.DataFrame, fail_on: str) -> str:
+    """FAIL when the level misses a field of FAIL_ON or a stricter requirement; WARN when it
+    misses a recommended one below that; ---- for a set without requirements."""
+    if rows.get_column("verdict")[0] is None:
+        return "----"
+    failing = set(_REQUIREMENTS[: _REQUIREMENTS.index(fail_on) + 1])
+    missing = {
+        requirement for keys, requirement in zip(_missing(rows), _REQUIREMENTS, strict=True) if keys
+    }
+    if missing & failing:
+        return "FAIL"
+    return "WARN" if "recommended" in missing else "PASS"
+
+
+def _missing(rows: pl.DataFrame) -> list[list[str]]:
+    """The keys a rule level lacks, one list per requirement, strictest first."""
+    missing = rows.filter(pl.col("name").is_null() & pl.col("requirement").is_not_null())
+    return [
+        missing.filter(pl.col("requirement") == requirement).get_column("key").to_list()
+        for requirement in _REQUIREMENTS
+    ]
+
+
+def _field_cells(row: dict[str, object]) -> tuple[str, str, str, str | None, str]:
+    """Key, qualifiers, requirement, the column answering it (None when missing) and notes."""
+    if row["key"] is None:
+        return "no cataloged field", "", "", "", ""
+    qualifiers = ", ".join(
+        sorted(
+            f"{name.removeprefix('qualifier.')}={value}"
+            for name, value in row.items()
+            if name.startswith("qualifier.") and value is not None
+        )
+    )
+    requirement = str(row["requirement"] or "")
+    if row["name"] is None:
+        return str(row["key"]), qualifiers, requirement, None, ""
+    column = f"{row['table']}.{row['name']}" if row["table"] else str(row["name"])
+    notes = "; ".join(str(note) for note in (row["producer"], row["needs"]) if note)
+    return str(row["key"]), qualifiers, requirement, column, notes
+
+
+def _row(cells: list[str]) -> str:
+    return "| " + " | ".join(cell.replace("|", "\\|") for cell in cells) + " |"
 
 
 @app.command
@@ -156,39 +317,6 @@ def _aligned(table: pl.DataFrame) -> str:
         "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip()
         for row in rows
     )
-
-
-def _summary(variant: str, rows: pl.DataFrame) -> str:
-    verdict = rows.get_column("verdict")[0]
-    line = f"{_LABELS.get(verdict, '----')}  {variant}"
-    missing = rows.filter(pl.col("name").is_null() & pl.col("requirement").is_not_null())
-    if missing.is_empty():
-        return line
-    fields = ", ".join(
-        f"{key} {requirement}"
-        for key, requirement in missing.select("key", "requirement").iter_rows()
-    )
-    return f"{line}: missing {fields}"
-
-
-def _field(row: dict[str, object]) -> str:
-    if row["key"] is None:
-        return "no cataloged field"
-    label = str(row["key"])
-    pairs = sorted(
-        f"{name.removeprefix('qualifier.')}={value}"
-        for name, value in row.items()
-        if name.startswith("qualifier.") and value is not None
-    )
-    if pairs:
-        label += f" [{';'.join(pairs)}]"
-    if row["requirement"]:
-        label += f" {row['requirement']}"
-    if row["name"] is None:
-        return f"{label}: missing"
-    name = f"{row['table']}.{row['name']}" if row["table"] else str(row["name"])
-    notes = [str(note) for note in (row["producer"], row["needs"]) if note]
-    return f"{label}: {name}" + (f" ({'; '.join(notes)})" if notes else "")
 
 
 def main() -> int:

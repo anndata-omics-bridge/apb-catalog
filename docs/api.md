@@ -226,5 +226,7 @@ A set's requirement rows say how strongly a consumer needs a kind on a level. `e
 | `apb-catalog` | Every set with its entry count and purpose |
 | `apb-catalog check SET_NAME` | `FAIL`, `WARN` or `PASS` per rule level, or `----` for every level of a set without requirements; exits 1 on a `FAIL` |
 | `apb-catalog check SET_NAME SOFTWARE` | One software's rule levels, with every field and its name |
+| `apb-catalog check SET_NAME [SOFTWARE] --format md [--output PAGE]` | The same as a Markdown page: one table of rule levels, or one table of fields per level |
+| `apb-catalog check SET_NAME --fail-on recommended` | A level fails on a missing required or recommended field; `--fail-on optional` on any |
 | `apb-catalog meaning SET_NAME` | One row per rule level and field: `software`, `version`, `level`, `slot`, `table`, `name`, `key`, `kind`, the `qualifier.<name>` columns and `producer`; `--software` with `--software-version` narrow it, `--format csv` |
 | `apb-catalog table [SET_NAME]` | The long table as CSV; `--output PATH` |

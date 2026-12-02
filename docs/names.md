@@ -27,11 +27,14 @@ apb-catalog check abundance_alpha
 ```
 
 ```text
-WARN  AlphaDIA 2.x peptidoform_ion: missing intensity recommended
-PASS  DIA-NN 1.8–1.9 peptidoform_ion
-WARN  FragPipe 22–23 peptidoform_ion: missing intensity recommended
-PASS  MaxQuant 1.5, 1.6, 2.x peptidoform_ion
+  Verdict   Software   Version         Level             Missing required   Missing recommended   Missing optional
+ ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  PASS      DIA-NN     1.8–1.9         peptidoform_ion
+  WARN      FragPipe   22–23           peptidoform_ion                      intensity
+  PASS      MaxQuant   1.5, 1.6, 2.x   peptidoform_ion
 ```
+
+An excerpt; `--format md` writes the same table as a Markdown page.
 
 - `rule_coverage("abundance_alpha")` returns the same as a Polars table, one row per field, with `requirement` and `verdict`
 - `Catalog(..., enforce="required")` raises `MissingRequiredField` when the version's rule lacks a required field, as `DataCatalog` does on a result

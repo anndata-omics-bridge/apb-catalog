@@ -174,15 +174,23 @@ The check shows what each DIA-NN version supplies:
 
 ```console
 $ apb-catalog check peak_qc dia-nn
-WARN  DIA-NN 1.0–1.7 peptidoform_ion: missing peak_fwhm recommended
-    retention_time [unit=minute] required: RT
-    peak_fwhm recommended: missing
-WARN  DIA-NN 1.8–1.9 peptidoform_ion: missing peak_fwhm recommended
-    retention_time [unit=minute] required: RT
-    peak_fwhm recommended: missing
+WARN  DIA-NN 1.0–1.7 peptidoform_ion
+  Field            Qualifiers    Requirement   Column
+ ─────────────────────────────────────────────────────
+  retention_time   unit=minute   required      RT
+  peak_fwhm                      recommended   missing
+
+WARN  DIA-NN 1.8–1.9 peptidoform_ion
+  Field            Qualifiers    Requirement   Column
+ ─────────────────────────────────────────────────────
+  retention_time   unit=minute   required      RT
+  peak_fwhm                      recommended   missing
+
 PASS  DIA-NN 2.x peptidoform_ion
-    retention_time [unit=minute] required: RT
-    peak_fwhm [unit=minute] recommended: FWHM
+  Field            Qualifiers    Requirement   Column
+ ─────────────────────────────────────────────────────
+  retention_time   unit=minute   required      RT
+  peak_fwhm        unit=minute   recommended   FWHM
 ```
 
 A set with entries for some tools reviews them only. `apb-catalog check peak_qc` fails every level of the tools it has no entries for, and their lookups find nothing.
