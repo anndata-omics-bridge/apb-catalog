@@ -27,7 +27,7 @@ from apb_catalog.catalog import (
     sets_answering,
     stored_rule_version,
 )
-from apb_catalog.levels import Columns, Lookup, Slot, field_name
+from apb_catalog.levels import Columns, Lookup, Slot, field_name, single_valued
 from apb_catalog.rules import Address
 from apb_catalog.source import Reference, SourceEntry
 
@@ -50,7 +50,7 @@ class StoredLevel:
     """One level APB2 stored in an AnnData object: where each field sits, and what a catalog
     binds the level by."""
 
-    __slots__ = ("adata", "fields", "layers", "namespace", "primary", "varm")
+    __slots__ = ("adata", "fields", "layers", "namespace", "primary", "single", "varm")
 
     def __init__(self, adata: AnnData, namespace: Mapping[str, object]) -> None:
         codec = UnsJsonCodec()
@@ -75,6 +75,8 @@ class StoredLevel:
             for table in varm
             for column in cast(list[str], table["columns"])
         }
+        self.single = single_valued(parse.get("result") if isinstance(parse, dict) else None)
+        retained |= set(self.single)
         self.fields = LevelFields(
             stored_rule_version(cast(dict[str, JsonValue], parse))
             if isinstance(parse, dict)
@@ -99,8 +101,10 @@ class AnnDataLevel:
         self._stored = stored
         self._sets = sets
         self.layers = Slot(name, "layers", lookup, self._layer, set(stored.layers))
-        self.var = Columns(name, "var", lookup, self._var, set(stored.adata.var.columns), _frame)
-        self.obs = Columns(name, "obs", lookup, self._obs, set(stored.adata.obs.columns), _frame)
+        var = set(stored.adata.var.columns) | _left_out(stored, "var")
+        obs = set(stored.adata.obs.columns) | _left_out(stored, "obs")
+        self.var = Columns(name, "var", lookup, self._var, var, _frame)
+        self.obs = Columns(name, "obs", lookup, self._obs, obs, _frame)
 
     @property
     def X(self) -> Any:  # noqa: ANN401 - AnnData's own type: numpy, sparse or dask
@@ -164,13 +168,21 @@ class AnnDataLevel:
     def _var(self, reference: Reference) -> pd.Series[Any]:
         name = reference.address()[2]
         if reference.table is None:
-            return self._stored.adata.var[name]
+            return self._column(cast(pd.DataFrame, self._stored.adata.var), reference)
         # APB2 stores each varm table as a DataFrame aligned to var.
         table = cast(pd.DataFrame, self._stored.adata.varm[self._stored.varm[reference.table]])
         return table[name]
 
     def _obs(self, reference: Reference) -> pd.Series[Any]:
-        return self._stored.adata.obs[reference.address()[2]]
+        return self._column(cast(pd.DataFrame, self._stored.adata.obs), reference)
+
+    def _column(self, frame: pd.DataFrame, reference: Reference) -> pd.Series[Any]:
+        """A column of AnnData's var or obs; a field APB2 left out, its one value on every row."""
+        address = reference.address()
+        if address in self._stored.single:
+            value = self._stored.single[address]
+            return pd.Series([value] * len(frame.index), index=frame.index, name=address[2])
+        return frame[address[2]]
 
 
 class DataCatalog:
@@ -326,3 +338,7 @@ def _metadata(namespace: Mapping[str, object]) -> dict[str, object]:
 
 def _frame(columns: Sequence[tuple[str, pd.Series[Any]]]) -> pd.DataFrame:
     return pd.DataFrame(dict(columns))
+
+
+def _left_out(stored: StoredLevel, location: str) -> set[str]:
+    return {name for where, _, name in stored.single if where == location}

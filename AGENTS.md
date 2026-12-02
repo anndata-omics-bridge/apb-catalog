@@ -30,7 +30,7 @@ The closest `AGENTS.md` wins. Explicit user instructions override this file.
 
 ## Lookup behaviour
 
-- The catalog is scverse AnnData plus a mapping layer, nothing new: a name is tried as a catalog key, then as the level's own field, and otherwise answers exactly as AnnData does. `get` returns `None` where `adata.var.get` and `adata.layers.get` do; `[...]` raises `KeyError` where AnnData raises it
+- The catalog is scverse AnnData plus a mapping layer, nothing new: a name is tried as a catalog key, then as the level's own field, and otherwise answers exactly as AnnData does. `get` returns `None` where `adata.var.get` and `adata.layers.get` do; `[...]` raises `KeyError` where AnnData raises it. The one addition: a `var` or `obs` field APB2 left out for holding one value (recorded in the level's `uns` result) answers that value on every row
 - Add no errors, defaults or guards of the catalog's own for a name it cannot map; the API user handles `None`
 - Before calling a lookup behaviour a problem, check what AnnData does; only a deviation from AnnData is one. The full contract is in [docs/api.md](docs/api.md)
 

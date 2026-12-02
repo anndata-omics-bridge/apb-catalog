@@ -135,6 +135,54 @@ def test_check_of_one_software_as_markdown_writes_its_fields(toy_set: str, tmp_p
     assert "| `group` |  | required | missing |" in text
 
 
+def test_the_long_table_names_who_supplies_each_field(
+    toy_set: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The vendor's column, a column APB2 computes, and one apb-fasta writes after conversion."""
+    _run("check", toy_set, "fragpipe", "--format", "tsv")
+    table = pl.read_csv(io.StringIO(capsys.readouterr().out), separator="\t", infer_schema=False)
+    supplied = dict(table.select("name", "supplied_by").iter_rows())
+    assert supplied["Charge"] == "quant software"
+    assert supplied["ProForma_peptidoform"] == "apb2"
+    assert supplied["fasta_matches_contaminant"] == "apb-fasta"
+    assert table.filter(pl.col("key") == "group").get_column("supplied_by").to_list() == [None]
+
+
+@pytest.fixture
+def contaminant_required(toy_set: str, monkeypatch: pytest.MonkeyPatch) -> str:
+    """The toy set with ``contaminant`` required: DIA-NN has it only from apb-fasta."""
+    coverage = rule_coverage(toy_set).with_columns(
+        pl.when(pl.col("key") == "contaminant")
+        .then(pl.lit("required"))
+        .otherwise(pl.col("requirement"))
+        .alias("requirement")
+    )
+    monkeypatch.setattr("apb_catalog.cli.rule_coverage", lambda _: coverage)
+    return toy_set
+
+
+def test_an_apps_field_counts_only_with_that_app(
+    contaminant_required: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """apb-fasta's field is listed either way, and answers the term only under --with."""
+    assert _run("check", contaminant_required, "dia-nn", "--format", "md") == 1
+    default = capsys.readouterr().out
+    assert "## FAIL DIA-NN 2.x peptidoform_ion" in default
+    assert "`fasta_validation.fasta_matches_contaminant`" in default
+    assert "do not count" in default
+    assert (
+        _run("check", contaminant_required, "dia-nn", "--with", "apb-fasta", "--format", "md") == 0
+    )
+    counted = capsys.readouterr().out
+    assert "## PASS DIA-NN 2.x peptidoform_ion" in counted
+    assert "--with apb-fasta --format md" in counted
+
+
+def test_with_an_unknown_app_is_refused(toy_set: str, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _run("check", toy_set, "--with", "apb-nothing") == 2
+    assert "apps: apb-fasta" in capsys.readouterr().err
+
+
 MEANING = ["software", "version", "level", "slot", "table", "name", "key", "kind"]
 
 

@@ -33,6 +33,7 @@ def test_a_plugin_set_is_listed_with_the_packaged_ones(toy_set: str) -> None:
         "fasta_peptides_alpha",
         "fasta_proteins_alpha",
         "chromatography_alpha",
+        "identity_alpha",
         toy_set,
     ]
     toy = listed.filter(pl.col("set") == toy_set).row(0, named=True)

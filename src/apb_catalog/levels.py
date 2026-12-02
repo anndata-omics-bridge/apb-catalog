@@ -23,9 +23,9 @@ from typing import overload, override
 
 import numpy as np
 import polars as pl
-from apb2.api import ParsedLevel
+from apb2.api import JsonValue, ParsedLevel
 
-from apb_catalog.rules import Location
+from apb_catalog.rules import Address, Location
 from apb_catalog.source import Reference
 from apb_catalog.vocabulary import VENDOR
 
@@ -36,9 +36,10 @@ type Matrix = np.ndarray[tuple[int, int], np.dtype[np.generic]]
 class Lookup:
     """How a catalog answers keys on its levels."""
 
-    field: Callable[[str, Location, str, Mapping[str, str]], Reference | None]
+    field: Callable[[str, Location, str, Mapping[str, str], bool], Reference | None]
     """The one field a key names on a level and location, narrowed by further qualifiers;
-    ``None`` when the level has none."""
+    ``None`` when the level has none. With the last argument true, a field whose app has not
+    run is absent rather than unresolved."""
     fields: Callable[[str, Location, str], tuple[Reference, ...]]
     """Every field a key names on a level and location."""
     offered: Callable[[str, Location], tuple[str, ...]]
@@ -55,24 +56,52 @@ def field_name(reference: Reference) -> str:
     return name if reference.table is None else f"{reference.table}/{name}"
 
 
+def single_valued(result: JsonValue | None) -> dict[Address, JsonValue]:
+    """The one value of each ``var`` and ``obs`` field APB2 left out of a level because every row
+    held it, by address, from the level's ``result`` record. A left-out layer is not listed: a
+    constant matrix would fill its missing cells."""
+    uninformative = result.get("uninformative_fields") if isinstance(result, dict) else None
+    single = uninformative.get("single_valued") if isinstance(uninformative, dict) else None
+    if not isinstance(single, dict):
+        return {}
+    found: dict[Address, JsonValue] = {}
+    for location in ("var", "obs"):
+        fields = single.get(location)
+        if not isinstance(fields, dict):
+            continue
+        for name, evidence in fields.items():
+            if isinstance(evidence, dict):
+                found[(location, None, name)] = evidence.get("value")
+    return found
+
+
+def constant_column(name: str, value: JsonValue, rows: int) -> pl.Series:
+    """A left-out field as the column it was: its one value on every row."""
+    return pl.Series(name, [value] * rows)
+
+
 class Level:
     """One level of a result, with AnnData's slots: ``X``, ``layers``, ``var``, ``obs``,
     ``obs_names`` and ``var_names``.
 
     ``X`` is the level's primary layer and ``layers`` its other layers, observations by
     variables; a key may name the primary layer, and then answers ``X``. A matrix is built once
-    and shared by every later answer.
+    and shared by every later answer. A ``var`` or ``obs`` field APB2 left out because every row
+    held one value answers that value on every row, as if the column were there.
     """
 
-    __slots__ = ("_level", "_matrices", "layers", "name", "obs", "var")
+    __slots__ = ("_level", "_matrices", "_single", "layers", "name", "obs", "var")
 
     def __init__(self, name: str, level: ParsedLevel, lookup: Lookup) -> None:
         self.name = name
         self._level = level
         self._matrices: dict[str, Matrix] = {}
+        self._single = single_valued(level.uns.get("result"))
+        var = set(level.var.frame.columns) | self._left_out("var")
+        obs = set(level.obs.frame.columns) | self._left_out("obs")
         self.layers = Slot(name, "layers", lookup, self._layer, self._layer_names())
-        self.var = Columns(name, "var", lookup, self._var, set(level.var.frame.columns), _frame)
-        self.obs = Columns(name, "obs", lookup, self._obs, set(level.obs.frame.columns), _frame)
+        self.var = Columns(name, "var", lookup, self._var, var, _frame)
+        self.obs = Columns(name, "obs", lookup, self._obs, obs, _frame)
 
     @property
     def X(self) -> Matrix:
@@ -100,14 +129,23 @@ class Level:
     def _layer(self, reference: Reference) -> Matrix:
         return self._matrix(reference.address()[2])
 
+    def _left_out(self, location: Location) -> set[str]:
+        return {name for where, _, name in self._single if where == location}
+
     def _var(self, reference: Reference) -> pl.Series:
         name = reference.address()[2]
-        if reference.table is None:
-            return self._level.var.frame[name]
-        return self._level.varm[reference.table][name]
+        if reference.table is not None:
+            return self._level.varm[reference.table][name]
+        return self._column(self._level.var.frame, reference)
 
     def _obs(self, reference: Reference) -> pl.Series:
-        return self._level.obs.frame[reference.address()[2]]
+        return self._column(self._level.obs.frame, reference)
+
+    def _column(self, frame: pl.DataFrame, reference: Reference) -> pl.Series:
+        address = reference.address()
+        if address in self._single:
+            return constant_column(address[2], self._single[address], frame.height)
+        return frame[address[2]]
 
 
 class LevelNames:
@@ -164,14 +202,15 @@ class Slot[Value]:
 
     def get(self, key: str, **qualifiers: str) -> Value | None:
         """The field a key names, narrowed by further qualifiers, else the level's own field of
-        that name; ``None`` when it is neither.
+        that name; ``None`` when it is neither. A field whose app has not run on the result is
+        absent, as ``adata.var.get`` finds no column; ``[...]`` names what to run.
 
         Raises:
             UnresolvedField: The key names several fields, or one the catalog cannot decide.
             ValueError: Qualifiers with a name that is no key, a qualifier the key fixes, or
                 qualifiers on a ``v:`` name; a prefix of no composed set, or a key its set lacks.
         """
-        reference = self._reference(key, qualifiers)
+        reference = self._reference(key, qualifiers, absent_pending=True)
         return None if reference is None else self._read(reference)
 
     def name(self, key: str, **qualifiers: str) -> str:
@@ -222,12 +261,14 @@ class Slot[Value]:
             raise ValueError(f"unknown prefix {prefix!r} in {name!r}; prefixes: {prefixes}")
         return found, key, False
 
-    def _reference(self, name: str, qualifiers: Mapping[str, str]) -> Reference | None:
+    def _reference(
+        self, name: str, qualifiers: Mapping[str, str], absent_pending: bool = False
+    ) -> Reference | None:
         lookup, key, own = self._route(name)
         if lookup is None and qualifiers:
             raise ValueError(f"{name!r} names the level's own field, which takes no qualifiers")
         if lookup is not None and (key in lookup.known or qualifiers or not own):
-            found = lookup.field(self._level, self._location, key, qualifiers)
+            found = lookup.field(self._level, self._location, key, qualifiers, absent_pending)
             if found is not None or not own:
                 return found
         return self._own(key)

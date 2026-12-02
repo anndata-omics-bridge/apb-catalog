@@ -5,10 +5,11 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 import polars as pl
-from cyclopts import App
+from apb2.api import FIXED_COLUMNS
+from cyclopts import App, Parameter
 from rich import box
 from rich.console import Console
 from rich.table import Table
@@ -40,6 +41,7 @@ def check(
     /,
     *,
     fail_on: Literal["required", "recommended", "optional"] = "required",
+    with_apps: Annotated[tuple[str, ...], Parameter(name="--with")] = (),
     format: Literal["text", "md", "tsv"] = "text",
     output: Path | None = None,
 ) -> int:
@@ -47,15 +49,17 @@ def check(
 
     A level fails when it misses a field of the ``--fail-on`` requirement or a stricter one:
     by default a required field, with ``recommended`` a required or recommended one, with
-    ``optional`` any. Below that, a missing recommended field warns.
+    ``optional`` any. Below that, a missing recommended field warns. A field an app such as
+    apb-fasta writes after conversion counts only when ``--with`` names that app; its rows are
+    listed either way.
 
     One table row per rule level: FAIL, WARN or PASS and the fields it misses, by requirement;
     levels the set sets no requirements for are left out, and a set without any requirements
     shows ---- for every level. With SOFTWARE, one table per level of that software's rules,
     with every field and the column answering it. ``--format md`` writes the same tables as a
     Markdown page. ``--format tsv`` writes one long table for plotting: a row per rule level and
-    field, with ``present`` and the level's ``verdict`` under ``--fail-on``. Written to standard
-    output, or to ``--output``.
+    field, with ``present``, ``supplied_by`` (quant software, apb2 or the app) and the level's
+    ``verdict`` under ``--fail-on``. Written to standard output, or to ``--output``.
     """
     try:
         coverage = rule_coverage(set_name)
@@ -71,28 +75,43 @@ def check(
                 file=sys.stderr,
             )
             return 2
+    apps = set(coverage.get_column("producer").drop_nulls().to_list())
+    unknown = sorted(set(with_apps) - apps)
+    if unknown:
+        print(
+            f"{set_name} has no fields of {unknown}; apps: {', '.join(sorted(apps))}",
+            file=sys.stderr,
+        )
+        return 2
     if coverage.get_column("verdict").is_not_null().any():
         coverage = coverage.filter(pl.col("verdict").is_not_null())
+    coverage = coverage.with_columns(
+        _supplied_by(coverage),
+        (
+            pl.col("name").is_not_null()
+            & (pl.col("producer").is_null() | pl.col("producer").is_in(list(with_apps)))
+        ).alias("counted"),
+    )
     levels = list(coverage.group_by(["software", "version", "level"], maintain_order=True))
     verdicts = [_verdict(rows, fail_on) for _, rows in levels]
     if format == "tsv":
-        page = _long_table(set_name, fail_on, levels, verdicts).write_csv(separator="\t")
-        if output is None:
-            sys.stdout.write(page)
-        else:
-            output.write_text(page, encoding="utf-8")
+        _write(_long_table(set_name, fail_on, levels, verdicts).write_csv(separator="\t"), output)
     elif format == "md":
-        page = _markdown(set_name, software, fail_on, levels, verdicts)
-        if output is None:
-            sys.stdout.write(page)
-        else:
-            output.write_text(page, encoding="utf-8")
+        _write(_markdown(set_name, software, fail_on, with_apps, levels, verdicts), output)
     elif output is None:
         _print_tables(Console(), software, levels, verdicts)
     else:
         with output.open("w", encoding="utf-8") as handle:
             _print_tables(Console(file=handle, width=200), software, levels, verdicts)
     return 1 if "FAIL" in verdicts else 0
+
+
+def _write(page: str, output: Path | None) -> None:
+    """Write PAGE to standard output, or to OUTPUT."""
+    if output is None:
+        sys.stdout.write(page)
+    else:
+        output.write_text(page, encoding="utf-8")
 
 
 _REQUIREMENTS = ("required", "recommended", "optional")
@@ -125,7 +144,7 @@ def _print_tables(
     for ((name, version, level), rows), verdict in zip(levels, verdicts, strict=True):
         title = Text.assemble((verdict, _STYLES[verdict]), f"  {name} {version} {level}")
         table = Table(title=title, title_justify="left", box=box.SIMPLE_HEAD)
-        for header in ("Field", "Qualifiers", "Requirement", "Column"):
+        for header in ("Field", "Qualifiers", "Requirement", "Column", "Supplied by"):
             table.add_column(header)
         for row in rows.iter_rows(named=True):
             key, qualifiers, requirement, column, notes = _field_cells(row)
@@ -133,12 +152,17 @@ def _print_tables(
                 cell = Text("missing", style=_MISSING_STYLES.get(requirement, "dim"))
             else:
                 cell = Text.assemble(column, (f"  {notes}" if notes else "", "dim"))
-            table.add_row(key, qualifiers, requirement, cell)
+            table.add_row(key, qualifiers, requirement, cell, row["supplied_by"] or "")
         console.print(table)
 
 
 def _markdown(
-    set_name: str, software: str | None, fail_on: str, levels: Levels, verdicts: list[str]
+    set_name: str,
+    software: str | None,
+    fail_on: str,
+    with_apps: tuple[str, ...],
+    levels: Levels,
+    verdicts: list[str],
 ) -> str:
     """A Markdown page of the check: one table of rule levels, or one table of fields per level."""
     command = " ".join(
@@ -147,6 +171,7 @@ def _markdown(
             set_name,
             *([software] if software else []),
             *([f"--fail-on {fail_on}"] if fail_on != "required" else []),
+            *(f"--with {app_name}" for app_name in with_apps),
             "--format md",
         ]
     )
@@ -160,7 +185,12 @@ def _markdown(
         f"# {set_name}: coverage by APB2's packaged rules, failing on {fail_on}",
         "",
         f"Written by `{command}`. FAIL: a rule level misses {failing};{warning} PASS: none;"
-        " ----: the set states no requirements.",
+        " ----: the set states no requirements."
+        + (
+            f" Fields {', '.join(with_apps)} writes after conversion count."
+            if with_apps
+            else " Fields an app writes after conversion are listed but do not count."
+        ),
         "",
     ]
     if software is None:
@@ -177,20 +207,22 @@ def _markdown(
         lines += [
             f"## {verdict} {name} {version} {level}",
             "",
-            "| Field | Qualifiers | Requirement | Column |",
-            "| --- | --- | --- | --- |",
+            "| Field | Qualifiers | Requirement | Column | Supplied by |",
+            "| --- | --- | --- | --- | --- |",
         ]
         for row in rows.iter_rows(named=True):
             key, qualifiers, requirement, column, notes = _field_cells(row)
             cell = "missing" if column is None else f"`{column}`" + (f" ({notes})" if notes else "")
-            lines.append(_row([f"`{key}`" if row["key"] else key, qualifiers, requirement, cell]))
+            key_cell = f"`{key}`" if row["key"] else key
+            lines.append(_row([key_cell, qualifiers, requirement, cell, row["supplied_by"] or ""]))
         lines.append("")
     return "\n".join(lines)
 
 
 def _long_table(set_name: str, fail_on: str, levels: Levels, verdicts: list[str]) -> pl.DataFrame:
     """One row per rule level and field: the coverage columns, whether the field is present, and
-    the level's verdict (fail, warn, pass; empty for a set without requirements)."""
+    who supplies it, whether it counts toward the verdict, and the level's verdict (fail, warn,
+    pass; empty for a set without requirements)."""
     labels = {"FAIL": "fail", "WARN": "warn", "PASS": "pass", "----": None}
     frames = [
         rows.drop("verdict").with_columns(
@@ -221,12 +253,39 @@ def _verdict(rows: pl.DataFrame, fail_on: str) -> str:
 
 
 def _missing(rows: pl.DataFrame) -> list[list[str]]:
-    """The keys a rule level lacks, one list per requirement, strictest first."""
-    missing = rows.filter(pl.col("name").is_null() & pl.col("requirement").is_not_null())
+    """The keys a rule level lacks, one list per requirement, strictest first: a key no counted
+    field answers."""
+    missing = (
+        rows.filter(pl.col("requirement").is_not_null())
+        .group_by("key", "requirement", maintain_order=True)
+        .agg(pl.col("counted").any())
+        .filter(~pl.col("counted"))
+    )
     return [
         missing.filter(pl.col("requirement") == requirement).get_column("key").to_list()
         for requirement in _REQUIREMENTS
     ]
+
+
+def _supplied_by(coverage: pl.DataFrame) -> pl.Expr:
+    """Who writes each field: the app that writes it after conversion, apb2 for a column APB2
+    computes (the set's ``origin`` qualifier says so, or one of APB2's fixed columns), else the
+    quant software; null for a missing field."""
+    computed = (
+        pl.col("qualifier.origin") == "apb2"
+        if "qualifier.origin" in coverage.columns
+        else pl.col("name").is_in(sorted(FIXED_COLUMNS))
+    )
+    return (
+        pl.when(pl.col("name").is_null())
+        .then(None)
+        .when(pl.col("producer").is_not_null())
+        .then(pl.col("producer"))
+        .when(computed)
+        .then(pl.lit("apb2"))
+        .otherwise(pl.lit("quant software"))
+        .alias("supplied_by")
+    )
 
 
 def _field_cells(row: dict[str, object]) -> tuple[str, str, str, str | None, str]:

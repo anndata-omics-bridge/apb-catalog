@@ -340,7 +340,27 @@ def _edge_results() -> dict[str, ParsedLevels]:
             {"prolfquapp": {}},
         ),
         "edge-two-levels": ParsedLevels(levels=two_levels, uns={}),
+        "edge-single-valued": _one(ion, _single_valued(synthetic_level(DIANN, ion))),
     }
+
+
+def _single_valued(level: ParsedLevel) -> ParsedLevel:
+    """The level as APB2 writes it when every precursor carries charge 2: Precursor_Charge left
+    out of var and recorded in the ``result``, as the PEP layer is."""
+    uninformative: dict[str, JsonValue] = {
+        "single_valued": {
+            "obs": {},
+            "var": {"Precursor_Charge": {"value": 2}},
+            "layers": {"PEP": {"value": 0.0}},
+        },
+        "effectively_empty": {"obs": {}, "var": {}, "layers": {}},
+    }
+    return replace(
+        level,
+        var=replace(level.var, frame=level.var.frame.drop("Precursor_Charge")),
+        layers={name: layer for name, layer in level.layers.items() if name != "PEP"},
+        uns={**level.uns, "result": {"uninformative_fields": uninformative}},
+    )
 
 
 def _one(

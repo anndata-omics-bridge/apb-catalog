@@ -49,6 +49,7 @@ apb-catalog check SET_NAME        # FAIL, WARN or PASS per packaged rule level; 
 apb-catalog check SET_NAME --format md --output coverage.md   # the same as a Markdown page
 apb-catalog check SET_NAME --fail-on recommended          # fail on missing recommended fields too
 apb-catalog check SET_NAME --format tsv --output coverage.tsv   # one long table, for plots
+apb-catalog check SET_NAME --with apb-fasta                 # count fields apb-fasta writes after conversion
 ```
 
 ## Development

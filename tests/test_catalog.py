@@ -213,11 +213,14 @@ def test_a_plugin_set_answers_like_a_packaged_one(toy_set: str) -> None:
     assert catalog.description.used_by == ("apb-catalog tests",)
 
 
-def test_a_later_producers_field_is_unknown_until_it_runs(toy_set: str) -> None:
-    """A FASTA-based field never reads as absent before apb-fasta had a chance to write it."""
+def test_a_later_producers_field_is_absent_from_get_until_it_runs(toy_set: str) -> None:
+    """Before apb-fasta runs its field is absent, as AnnData's get finds no column; ``[...]``
+    names what to run."""
     catalog = DataCatalog(_result("diann/v2/rules.json", ["Ms1_Normalised"], DIANN_ION), toy_set)
+    var = catalog.levels["peptidoform_ion"].var
+    assert var.get("contaminant") is None
     with pytest.raises(UnresolvedField, match=r"apb-fasta has not run.*apb-fasta verify-peptides"):
-        catalog.levels["peptidoform_ion"].var.get("contaminant")
+        var["contaminant"]
 
 
 def test_a_producer_field_reads_its_varm_table(toy_set: str) -> None:

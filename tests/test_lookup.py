@@ -285,6 +285,41 @@ def test_fields_lists_absent_fields_with_their_constant() -> None:
     assert fields.filter(pl.col("name") == "Q_Value").get_column("present").to_list() == [True]
 
 
+def _single_charge() -> ParsedLevels:
+    """A DIA-NN ion level whose precursors all carry charge 2, so APB2 left Precursor_Charge out;
+    its PEP layer held one value too."""
+    uninformative: dict[str, JsonValue] = {
+        "uninformative_fields": {
+            "single_valued": {
+                "obs": {},
+                "var": {"Precursor_Charge": {"value": 2}},
+                "layers": {"PEP": {"value": 0.0}},
+            },
+            "effectively_empty": {"obs": {}, "var": {}, "layers": {}},
+        }
+    }
+    return _result(
+        "diann/v2/rules.json", ["Precursor_Normalised", "Q_Value"], uns={"result": uninformative}
+    )
+
+
+def test_a_left_out_single_valued_column_answers_its_value_on_every_row() -> None:
+    """The key, the own name and ``name`` read Precursor_Charge as if the column were there."""
+    catalog = DataCatalog(_single_charge(), "identity_alpha", "confidence_alpha")
+    ion = catalog.levels["peptidoform_ion"]
+    charge = ion.var.get("charge")
+    assert charge is not None
+    assert (charge.name, charge.dtype, charge.to_list()) == ("Precursor_Charge", pl.Int64, [2, 2])
+    assert ion.var["Precursor_Charge"].to_list() == [2, 2]
+    assert ion.var.name("charge") == "Precursor_Charge"
+    assert ion.layers.get("pep") is None, "a left-out layer stays absent"
+    fields = catalog.fields().filter(pl.col("name").is_in(["Precursor_Charge", "PEP"]))
+    assert sorted(fields.select("name", "present", "constant").rows()) == [
+        ("PEP", False, "0.0"),
+        ("Precursor_Charge", True, "2"),
+    ]
+
+
 @pytest.mark.parametrize(
     "sets", [("abundance_alpha", "confidence_alpha"), ("confidence_alpha", "abundance_alpha")]
 )
@@ -334,6 +369,7 @@ def test_the_long_table_lists_every_set() -> None:
         "fasta_peptides_alpha",
         "fasta_proteins_alpha",
         "chromatography_alpha",
+        "identity_alpha",
     }
     library = table.filter(
         (pl.col("set") == "confidence_alpha") & (pl.col("kind") == "library_q_value")

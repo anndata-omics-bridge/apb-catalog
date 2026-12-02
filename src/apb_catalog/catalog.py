@@ -17,7 +17,7 @@ import polars as pl
 from apb2.api import JsonValue, ParsedLevel, ParsedLevels
 
 from apb_catalog import rules
-from apb_catalog.levels import Level, LevelNames, Lookup
+from apb_catalog.levels import Level, LevelNames, Lookup, single_valued
 from apb_catalog.resolver import (
     AbsentLevel,
     FieldRequest,
@@ -202,10 +202,23 @@ class _Lookups:
         return found
 
     def find(
-        self, level: str, location: Location, key: str, qualifiers: Mapping[str, str]
+        self,
+        level: str,
+        location: Location,
+        key: str,
+        qualifiers: Mapping[str, str],
+        absent_pending: bool = False,
     ) -> SourceReference | None:
-        """The one field asked for, ``None`` when the level has none."""
-        return self.lookup(level, location, key, qualifiers).found()
+        """The one field asked for, ``None`` when the level has none; with ``absent_pending``,
+        also when only a field whose producer has not run would answer."""
+        request = self.request(level, location, key, qualifiers)
+        view = self.views.get(level)
+        if absent_pending and isinstance(view, ReviewedLevel | ProducedLevel):
+            self.loaded.vocabulary.check_predicate(request.kind, request.qualifiers)
+            resolution = replace(view, pending=()).resolve(request)
+            self.record(resolution)
+            return resolution.found()
+        return self.resolve(request).found()
 
     def find_all(self, level: str, location: Location, key: str) -> tuple[SourceReference, ...]:
         """Every field one key names on a level: each match of an ambiguous answer.
@@ -359,9 +372,14 @@ class Catalog:
         return _fields_frame(rows)
 
     def _key_field(
-        self, level: str, location: Location, key: str, qualifiers: Mapping[str, str]
+        self,
+        level: str,
+        location: Location,
+        key: str,
+        qualifiers: Mapping[str, str],
+        absent_pending: bool = False,
     ) -> SourceReference | None:
-        return self._lookups.find(level, location, key, qualifiers)
+        return self._lookups.find(level, location, key, qualifiers, absent_pending)
 
     def _offered(self, level: str, location: Location) -> tuple[str, ...]:
         return self._lookups.keys(level, location, {})
@@ -446,12 +464,17 @@ class ComposedSets:
         return declaring or found[:1]
 
     def find(
-        self, level: str, location: Location, key: str, qualifiers: Mapping[str, str]
+        self,
+        level: str,
+        location: Location,
+        key: str,
+        qualifiers: Mapping[str, str],
+        absent_pending: bool = False,
     ) -> SourceReference | None:
         """The field one key names, asked of every set that defines the key; the first found."""
         found: SourceReference | None = None
         for lookups in self.defining(key, qualifiers):
-            reference = lookups.find(level, location, key, qualifiers)
+            reference = lookups.find(level, location, key, qualifiers, absent_pending)
             found = found or reference
         return found
 
@@ -517,18 +540,21 @@ class DataCatalog:
     def fields(self) -> pl.DataFrame:
         """Every cataloged field of the result in every composed set, one row per field, as
         ``apb-catalog table`` shows them, with ``present`` and, for a field APB2 left out
-        because it held one value, that ``constant``."""
+        because it held one value, that ``constant``. A left-out ``var`` or ``obs`` field is
+        present, since lookups answer its value on every row; a left-out layer is not."""
         rows: list[dict[str, object]] = []
         for lookups in self._sets.sets.values():
             for name, view in lookups.views.items():
+                left_out = _left_out(self._parsed.levels[name])
                 rows += [
-                    {**row, "present": True, "constant": None}
-                    for row in lookups.rows(view, view.entries)
+                    {**row, "present": True, "constant": left_out.get(entry.reference.address())}
+                    for entry, row in zip(
+                        view.entries, lookups.rows(view, view.entries), strict=True
+                    )
                 ]
                 if not isinstance(view, ReviewedLevel):
                     continue
                 held = {entry.entry_id for entry in view.entries}
-                left_out = _left_out(self._parsed.levels[name])
                 absent = tuple(entry for entry in view.rule.entries() if entry.entry_id not in held)
                 rows += [
                     {**row, "present": False, "constant": left_out.get(entry.reference.address())}
@@ -688,7 +714,7 @@ def _retained(level: ParsedLevel) -> set[Address]:
     retained |= {
         ("varm", table, column) for table, frame in level.varm.items() for column in frame.columns
     }
-    return retained
+    return retained | set(single_valued(level.uns.get("result")))
 
 
 def _left_out(level: ParsedLevel) -> dict[Address, str]:

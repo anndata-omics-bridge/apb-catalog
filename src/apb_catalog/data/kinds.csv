@@ -14,7 +14,7 @@ apb_alpha,peptidoform_ion,"The peptidoform with its charge: ProForma_ion (PSI-MS
 apb_alpha,peptidoform_fragment,"A fragment of a peptidoform ion: ProForma_ion with the fragment label, ProForma_fragment."
 apb_alpha,decoy,Whether the vendor marks the feature as a decoy: apb_Decoy.
 apb_alpha,contaminant,Whether the vendor marks the feature as a contaminant it flags or adds itself: apb_Contaminant.
-apb_alpha,protein_assignment,The protein or protein group the vendor assigns the feature to: the var column the level's rule marks with the role protein_assignment.
+apb_alpha,protein_assignment,The protein group the engine's protein inference assigned the feature to: the var column the level's rule marks with the role protein_assignment; a tool that infers no groups has none.
 apb_alpha,fasta_accessions,The FASTA accessions the vendor lists for the feature: the var column the level's rule marks with the role fasta_accessions.
 obs_annotation_alpha,group,"The experimental group a sample belongs to: prolfqua's group, MSstats' Condition."
 obs_annotation_alpha,subject,"The biological subject a sample comes from; one value across groups marks a repeated subject: prolfqua's subject, MSstats' BioReplicate."
@@ -48,3 +48,8 @@ chromatography_alpha,aligned_peak_end,"Where the elution peak ends, on the align
 chromatography_alpha,peak_fwhm,The width of the elution peak at half its maximum height.
 chromatography_alpha,aligned_peak_fwhm,"The width at half maximum, on the aligned scale of aligned_retention_time."
 chromatography_alpha,peak_width,"The full width of the elution peak, from its start to its end."
+identity_alpha,sequence,"The plain amino-acid sequence, as the vendor writes it."
+identity_alpha,modified_sequence,"The sequence with its modifications in the vendor's own notation, one string."
+identity_alpha,modifications,"The feature's modifications as the vendor lists them, apart from the sequence."
+identity_alpha,modification_sites,"The positions of the listed modifications, as the vendor writes them."
+identity_alpha,charge,"The precursor's charge state, as the vendor reports it (PSI-MS MS:1000041, charge state)."

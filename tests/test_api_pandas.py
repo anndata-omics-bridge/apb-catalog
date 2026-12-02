@@ -81,6 +81,24 @@ def _outcome(read: Callable[[str], object], key: str) -> object:
 
 
 @pytest.mark.parametrize("suffix", ["h5mu", "h5ad"])
+def test_a_left_out_single_valued_column_answers_as_the_polars_catalog(
+    tmp_path: Path, suffix: str
+) -> None:
+    """APB2 left Precursor_Charge out for holding 2 on every row; both catalogs answer 2s."""
+    parsed = _parsed()
+    level = parsed.levels[LEVEL]
+    single: JsonValue = {"single_valued": {"var": {"Precursor_Charge": {"value": 2}}}}
+    level = replace(level, uns={**level.uns, "result": {"uninformative_fields": single}})
+    parsed = replace(parsed, levels={LEVEL: level})
+    polars = api.DataCatalog(parsed, "identity_alpha").levels[LEVEL]
+    pandas = api_pandas.DataCatalog(_stored(parsed, tmp_path, suffix), "identity_alpha")
+    charge = pandas.levels[LEVEL].var["charge"]
+    assert charge.tolist() == polars.var["charge"].to_list() == [2, 2]
+    assert charge.index.equals(pandas.levels[LEVEL].var_names)
+    assert pandas.levels[LEVEL].var.name("charge") == "Precursor_Charge"
+
+
+@pytest.mark.parametrize("suffix", ["h5mu", "h5ad"])
 @pytest.mark.parametrize("fasta_ran", [True, False])
 def test_every_key_answers_as_the_polars_catalog(
     tmp_path: Path, suffix: str, fasta_ran: bool
