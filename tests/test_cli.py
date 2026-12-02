@@ -93,6 +93,38 @@ def test_fail_on_recommended_fails_a_level_that_only_warned(
     assert "| FAIL | FragPipe | 22\u201323 | peptidoform_ion |" in output
 
 
+def test_check_as_tsv_is_one_long_table(tmp_path: Path) -> None:
+    """A row per rule level and field, with present and the level's verdict under --fail-on."""
+    path = tmp_path / "coverage.tsv"
+    assert (
+        _run(
+            "check",
+            "abundance_alpha",
+            "--fail-on",
+            "recommended",
+            "--format",
+            "tsv",
+            "--output",
+            str(path),
+        )
+        == 1
+    )
+    table = pl.read_csv(path, separator="\t", infer_schema=False)
+    assert table.columns[:6] == [
+        "set",
+        "fail_on",
+        "software",
+        "version",
+        "software_version_pattern",
+        "level",
+    ]
+    assert {"key", "requirement", "name", "present", "verdict"} <= set(table.columns)
+    fragpipe = table.filter((pl.col("software") == "FragPipe") & (pl.col("key") == "intensity"))
+    assert fragpipe.select("fail_on", "present", "verdict").rows() == [
+        ("recommended", "false", "fail")
+    ]
+
+
 def test_check_of_one_software_as_markdown_writes_its_fields(toy_set: str, tmp_path: Path) -> None:
     """With SOFTWARE and --output, one table of fields per level goes to the file."""
     page = tmp_path / "coverage.md"

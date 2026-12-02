@@ -40,7 +40,7 @@ def check(
     /,
     *,
     fail_on: Literal["required", "recommended", "optional"] = "required",
-    format: Literal["text", "md"] = "text",
+    format: Literal["text", "md", "tsv"] = "text",
     output: Path | None = None,
 ) -> int:
     """Check every packaged rule level against SET_NAME; exit 1 when one fails.
@@ -53,7 +53,9 @@ def check(
     levels the set sets no requirements for are left out, and a set without any requirements
     shows ---- for every level. With SOFTWARE, one table per level of that software's rules,
     with every field and the column answering it. ``--format md`` writes the same tables as a
-    Markdown page. Written to standard output, or to ``--output``.
+    Markdown page. ``--format tsv`` writes one long table for plotting: a row per rule level and
+    field, with ``present`` and the level's ``verdict`` under ``--fail-on``. Written to standard
+    output, or to ``--output``.
     """
     try:
         coverage = rule_coverage(set_name)
@@ -73,7 +75,13 @@ def check(
         coverage = coverage.filter(pl.col("verdict").is_not_null())
     levels = list(coverage.group_by(["software", "version", "level"], maintain_order=True))
     verdicts = [_verdict(rows, fail_on) for _, rows in levels]
-    if format == "md":
+    if format == "tsv":
+        page = _long_table(set_name, fail_on, levels, verdicts).write_csv(separator="\t")
+        if output is None:
+            sys.stdout.write(page)
+        else:
+            output.write_text(page, encoding="utf-8")
+    elif format == "md":
         page = _markdown(set_name, software, fail_on, levels, verdicts)
         if output is None:
             sys.stdout.write(page)
@@ -178,6 +186,24 @@ def _markdown(
             lines.append(_row([f"`{key}`" if row["key"] else key, qualifiers, requirement, cell]))
         lines.append("")
     return "\n".join(lines)
+
+
+def _long_table(set_name: str, fail_on: str, levels: Levels, verdicts: list[str]) -> pl.DataFrame:
+    """One row per rule level and field: the coverage columns, whether the field is present, and
+    the level's verdict (fail, warn, pass; empty for a set without requirements)."""
+    labels = {"FAIL": "fail", "WARN": "warn", "PASS": "pass", "----": None}
+    frames = [
+        rows.drop("verdict").with_columns(
+            pl.lit(set_name).alias("set"),
+            pl.lit(fail_on).alias("fail_on"),
+            pl.col("name").is_not_null().alias("present"),
+            pl.lit(labels[verdict], dtype=pl.String).alias("verdict"),
+        )
+        for (_, rows), verdict in zip(levels, verdicts, strict=True)
+    ]
+    table = pl.concat(frames)
+    first = ["set", "fail_on", "software", "version", "software_version_pattern", "level"]
+    return table.select(*first, pl.exclude(first))
 
 
 def _verdict(rows: pl.DataFrame, fail_on: str) -> str:
