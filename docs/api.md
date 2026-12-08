@@ -60,6 +60,8 @@ A prefix before the key asks one set alone; `v:` asks the level's own names alon
 | `a:` | `abundance_alpha` |
 | `c:` | `confidence_alpha` |
 | `pbe:` | `proteobench_entrapment_alpha` |
+| `pbf:` | `proteobench_fasta_alpha` |
+| `pbv:` | `proteobench_vendor_alpha` |
 | `rt:` | `chromatography_alpha` |
 | `apb:` | `apb_alpha` |
 | `annot:` | `obs_annotation_alpha` |

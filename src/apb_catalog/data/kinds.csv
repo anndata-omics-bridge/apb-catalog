@@ -7,6 +7,15 @@ confidence_alpha,library_q_value,"The q-value of the identification's spectral-l
 proteobench_entrapment_alpha,pep,Posterior error probability: the probability that this single identification is wrong; lower is better.
 proteobench_entrapment_alpha,q_value,"The smallest false discovery rate at which this identification, or quantified signal, is accepted; lower is better. In layers per run; in var across the whole experiment."
 proteobench_entrapment_alpha,library_q_value,"The q-value of the identification's spectral-library entry, built across all runs; lower is better."
+proteobench_fasta_alpha,organisms,"Sorted, ';'-joined organism mnemonics of the FASTA proteins containing the peptide, e.g. HUMAN;YEAST; they decide the feature's species."
+proteobench_fasta_alpha,contaminant_fasta,A FASTA protein containing the peptide is a contaminant entry of the FASTA.
+proteobench_fasta_alpha,decoy,The vendor marks the feature as a decoy; APB2 normalizes the mark to apb_Decoy. A vendor that marks no decoys has no row.
+proteobench_fasta_alpha,proteins,The ';'-joined ids of the FASTA proteins containing the peptide.
+proteobench_vendor_alpha,organisms,"Sorted, ';'-joined organism mnemonics of the proteins the vendor lists, found in the FASTA, e.g. HUMAN;YEAST; they decide the feature's species."
+proteobench_vendor_alpha,contaminant_fasta,A protein the vendor lists is a contaminant entry of the FASTA.
+proteobench_vendor_alpha,contaminant_vendor,The vendor marks the feature as a contaminant it flags or adds itself; APB2 normalizes the mark to apb_Contaminant. A vendor that marks no contaminants has no row.
+proteobench_vendor_alpha,decoy,The vendor marks the feature as a decoy; APB2 normalizes the mark to apb_Decoy. A vendor that marks no decoys has no row.
+proteobench_vendor_alpha,proteins,"The proteins the vendor lists for the feature, in the vendor's own column."
 apb_alpha,peptide,"The plain amino-acid sequence: ProForma_peptide (PSI-MS MS:1000888, stripped peptide sequence)."
 apb_alpha,peptidoform,"The sequence with its modifications in ProForma notation: ProForma_peptidoform (PSI-MS MS:1003169, proforma peptidoform sequence)."
 apb_alpha,peptidoform_unlocalized,"The sequence with modifications whose positions the vendor does not report, as ProForma unknown-position groups: ProForma_peptidoform_unlocalized, which MaxQuant's peptidoform level writes instead of ProForma_peptidoform."
