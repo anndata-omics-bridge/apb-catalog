@@ -2,7 +2,7 @@
 
 Run ``make docs-tables`` after changing a set; ``tests/test_docs.py`` fails until the page
 matches. Only the blocks between the generated-block markers are rewritten: one listing every
-set, and one per set with its vocabulary, keys, requirements, coverage and fields. The coverage
+set, and one per set with its keys, requirements, coverage and fields. The coverage
 tables come from ``apb_catalog.api.rule_coverage``, the rule check ``apb-catalog check`` prints.
 """
 
@@ -30,16 +30,13 @@ END = "<!-- end of generated block: {name} -->"
 SETS = "sets"
 PRESENT = "✓"
 ABSENT = "·"
-UNKNOWN = "unknown"
 
 LEVELS = ("protein", "peptide", "peptidoform", "peptidoform_ion", "peptidoform_fragment")
 LOCATIONS = ("layers", "var", "varm", "obs")
-VALUE_QUALIFIERS = ("unit",)
-"""Qualifiers that describe a field's values rather than choose its meaning: shown beside the
-field, not as coverage columns of their own."""
 
 type Row = dict[str, object]
-type Column = tuple[str, ...]
+type Column = tuple[str, str]
+"""A coverage column: a location and a key."""
 
 
 def _row(cells: list[str]) -> str:
@@ -64,93 +61,26 @@ def _version_key(label: str) -> tuple[int, ...]:
 
 
 class Vocabulary:
-    """The order and wording a set's vocabulary gives its kinds, qualifiers and values."""
+    """The order the set's keys table gives its keys."""
 
     def __init__(self, sources: LoadedSet) -> None:
-        self._kinds = sources.vocabulary.kinds
-        self._qualifiers = sources.vocabulary.qualifiers
         self._keys = [found.key for found in sources.keys]
-        self._fixed = {found.key: found.fixed for found in sources.keys}
-
-    def meaning_qualifiers(self) -> tuple[str, ...]:
-        """The qualifiers that choose a meaning, in vocabulary order."""
-        return tuple(name for name in self._qualifiers if name not in VALUE_QUALIFIERS)
-
-    def open_qualifiers(self, key: str) -> tuple[str, ...]:
-        """The meaning qualifiers a key leaves open, in vocabulary order."""
-        return tuple(name for name in self.meaning_qualifiers() if name not in self._fixed[key])
-
-    def value_qualifiers(self) -> tuple[str, ...]:
-        """The qualifiers that describe a field's values, in vocabulary order."""
-        return tuple(name for name in self._qualifiers if name in VALUE_QUALIFIERS)
-
-    def rank(self, qualifier: str, value: str) -> int:
-        """A value's position in its qualifier's vocabulary; ``unknown`` comes last."""
-        values = list(self._qualifiers[qualifier].values)
-        return values.index(value) if value in values else len(values)
 
     def key_rank(self, key: str) -> int:
         """A key's position in the set's keys table."""
         return self._keys.index(key)
-
-    def table(self, used: Used) -> str:
-        """Every kind and qualifier value the set's fields use, with its meaning: the kinds
-        first, as the rows of ``kind``."""
-        rows = _value_rows("kind", self._kinds, used.kinds)
-        for name, qualifier in self._qualifiers.items():
-            rows += _value_rows(name, qualifier.values, used.values.get(name, set()))
-        return _table(["Qualifier", "Value", "Meaning"], rows)
-
-
-def _value_rows(name: str, values: dict[str, str], used: set[str]) -> list[list[str]]:
-    meanings = {**values, UNKNOWN: "The evidence does not establish it."}
-    return [[_code(name), _code(value), text] for value, text in meanings.items() if value in used]
-
-
-@dataclass(frozen=True)
-class Used:
-    """The kinds and qualifier values a set's entries and requirements use."""
-
-    kinds: set[str]
-    values: dict[str, set[str]]
-
-
-def _used_values(sources: LoadedSet) -> Used:
-    used = Used(kinds=set(), values={})
-    for source in sources.sources():
-        for entry in source.entries:
-            used.kinds.add(entry.kind)
-            for name, value in entry.qualifiers.items():
-                used.values.setdefault(name, set()).add(value)
-    for row in sources.requirements:
-        found = sources.key(row.key)
-        used.kinds.add(found.kind)
-        for name, value in found.fixed.items():
-            used.values.setdefault(name, set()).add(value)
-    return used
 
 
 # ----------------------------------------------------------------------------------------- keys
 
 
 def _keys(sources: LoadedSet) -> str:
-    """Every key of the set, the kind and qualifier values it stands for, and its PSI-MS terms."""
-    fixed = [
-        name
-        for name in sources.vocabulary.qualifiers
-        if any(name in found.fixed for found in sources.keys)
-    ]
-    header = ["Key", "Kind", *(name.capitalize() for name in fixed), "PSI-MS"]
+    """Every key of the set, its PSI-MS terms and what it means."""
     rows = [
-        [
-            _code(found.key),
-            _code(found.kind),
-            *(_code(found.fixed[name]) if name in found.fixed else "" for name in fixed),
-            ", ".join(found.cv_accession),
-        ]
+        [_code(found.key), ", ".join(found.cv_accession), found.definition]
         for found in sources.keys
     ]
-    return _table(header, rows)
+    return _table(["Key", "PSI-MS", "Definition"], rows)
 
 
 # ------------------------------------------------------------------------------- requirements
@@ -182,35 +112,20 @@ def _requirements(sources: LoadedSet, vocabulary: Vocabulary) -> str | None:
 # ----------------------------------------------------------------------------------- coverage
 
 
-def _qualifiers(row: Row) -> dict[str, str]:
-    """The row's qualifier values, by qualifier name, from its ``qualifier.<name>`` columns."""
-    return {
-        name.removeprefix("qualifier."): cast(str, value)
-        for name, value in row.items()
-        if name.startswith("qualifier.") and value is not None
-    }
-
-
-def _column(row: Row, vocabulary: Vocabulary) -> Column:
-    """The location, the key and the values of the meaning qualifiers its key leaves open."""
-    qualifiers = _qualifiers(row)
-    return (
-        cast(str, row["slot"]),
-        cast(str, row["key"]),
-        *(qualifiers[name] for name in vocabulary.open_qualifiers(cast(str, row["key"]))),
-    )
+def _column(row: Row) -> Column:
+    """The location and the key."""
+    return (cast(str, row["slot"]), cast(str, row["key"]))
 
 
 def _column_order(column: Column, vocabulary: Vocabulary) -> tuple[object, ...]:
-    location, key, *values = column
-    return (LOCATIONS.index(location), vocabulary.key_rank(key), *values)
+    location, key = column
+    return (LOCATIONS.index(location), vocabulary.key_rank(key))
 
 
 def _column_header(column: Column, *, located: bool) -> str:
-    """The key, the values of the meaning qualifiers it leaves open, and the location where it
-    varies."""
-    location, key, *values = column
-    return ", ".join([_code(key), *values]) + (f" ({location})" if located else "")
+    """The key, and the location where it varies."""
+    location, key = column
+    return _code(key) + (f" ({location})" if located else "")
 
 
 def _coverage(name: str, vocabulary: Vocabulary) -> list[str]:
@@ -222,7 +137,7 @@ def _coverage(name: str, vocabulary: Vocabulary) -> list[str]:
         rows = vendor.filter(pl.col("level") == level).to_dicts()
         supplied = [row for row in rows if row["name"] is not None]
         columns = sorted(
-            {_column(row, vocabulary) for row in supplied},
+            {_column(row) for row in supplied},
             key=lambda column: _column_order(column, vocabulary),
         )
         if not columns:
@@ -244,9 +159,7 @@ def _coverage(name: str, vocabulary: Vocabulary) -> list[str]:
         table_rows: list[list[str]] = []
         for software, version in ordered:
             found = {
-                _column(row, vocabulary)
-                for row in variants[(software, version)]
-                if row["name"] is not None
+                _column(row) for row in variants[(software, version)] if row["name"] is not None
             }
             cells = [PRESENT if column in found else ABSENT for column in columns]
             if judged:
@@ -308,20 +221,14 @@ class FieldRow:
 
     key: str
     location: str
-    meaning: tuple[str, ...]
     software: str
     versions: str
     field: str
-    values: tuple[str, ...]
 
-    def order(self, vocabulary: Vocabulary) -> tuple[object, ...]:
-        """Location first, then the meaning qualifiers, then software, versions and field."""
+    def order(self) -> tuple[object, ...]:
+        """Location first, then software, versions and field."""
         return (
             LOCATIONS.index(self.location),
-            *(
-                vocabulary.rank(name, value)
-                for name, value in zip(vocabulary.meaning_qualifiers(), self.meaning, strict=True)
-            ),
             self.software.lower(),
             _version_key(self.versions),
             self.field,
@@ -347,51 +254,32 @@ PER_KEY = 2
 
 def _fields(sources: LoadedSet, vocabulary: Vocabulary) -> list[str]:
     """The cataloged fields, sorted by key; a field cataloged on several levels is one row."""
-    meaning = vocabulary.meaning_qualifiers()
-    values = vocabulary.value_qualifiers()
     levels: dict[FieldRow, set[str]] = {}
     for software, versions, entry in _sourced(sources):
         row = FieldRow(
             key=entry.key,
             location=entry.reference.location,
-            meaning=tuple(entry.qualifiers[name] for name in meaning),
             software=software,
             versions=versions,
             field=_field(entry),
-            values=tuple(entry.qualifiers[name] for name in values),
         )
         level = entry.reference.level
         levels.setdefault(row, set()).update(LEVELS if level == ANY else (level,))
-    header = [
-        "Slot",
-        *(name.capitalize() for name in meaning),
-        "Source",
-        "Versions",
-        "APB field",
-        *(name.capitalize() for name in values),
-        "Levels",
-    ]
+    header = ["Slot", "Source", "Versions", "APB field", "Levels"]
     keys = sorted({row.key for row in levels}, key=vocabulary.key_rank)
     split = len(levels) >= PER_KEY * len(keys)
     blocks: list[str] = []
     rows: list[list[str]] = []
     for key in keys:
         previous: list[str] = []
-        for row in sorted(
-            (row for row in levels if row.key == key), key=lambda row: row.order(vocabulary)
-        ):
-            group = [
-                *([] if split else [_code(key)]),
-                row.location,
-                *(_code(value) for value in row.meaning),
-            ]
+        for row in sorted((row for row in levels if row.key == key), key=FieldRow.order):
+            group = [*([] if split else [_code(key)]), row.location]
             rows.append(
                 [
                     *_first_of_group(group, previous),
                     row.software,
                     row.versions,
                     row.field,
-                    *(_code(value) for value in row.values),
                     ", ".join(sorted(levels[row], key=LEVELS.index)),
                 ]
             )
@@ -426,7 +314,7 @@ def block(name: str) -> str:
     """The generated part of one set's section."""
     sources = packaged_set(name)
     vocabulary = Vocabulary(sources)
-    parts = ["### Vocabulary", vocabulary.table(_used_values(sources)), "### Keys", _keys(sources)]
+    parts = ["### Keys", _keys(sources)]
     requirements = _requirements(sources, vocabulary)
     if requirements is not None:
         parts += ["### Requirements", requirements]

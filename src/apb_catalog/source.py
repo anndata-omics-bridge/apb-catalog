@@ -5,27 +5,28 @@ from __future__ import annotations
 import csv
 import io
 import logging
+import sqlite3
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
+from contextlib import closing
 from dataclasses import dataclass
 from functools import cache
 from importlib import resources
 from importlib.metadata import EntryPoints, entry_points
 from importlib.resources.abc import Traversable
-from typing import Literal, TypedDict, cast
+from typing import Literal, cast
 
-from pydantic import Field, TypeAdapter, model_validator
+from pydantic import model_validator
 
 from apb_catalog.rules import (
     ANY,
     Address,
-    EntryId,
     Location,
     entry_id,
     rule_levels,
     version_patterns,
 )
-from apb_catalog.vocabulary import FrozenModel, Qualifier, SetVocabulary
+from apb_catalog.vocabulary import FrozenModel, SetVocabulary
 
 type Requirement = Literal["required", "recommended", "optional"]
 type Convention = Literal["sdrf", "prolfquapp"]
@@ -86,23 +87,20 @@ class Evidence(FrozenModel):
 class SourceEntry(FrozenModel):
     """The reviewed meaning of one retained field for the listed software version patterns.
 
-    ``key`` is the access key the entry names; ``kind`` is that key's kind, and ``qualifiers``
-    hold the entry's value for every other qualifier of the set, the key's fixed value included.
+    ``key`` is the access key the entry answers.
     """
 
     entry_id: str
     software_version_pattern: tuple[str, ...]
     reference: Reference
     key: str
-    kind: str
-    qualifiers: dict[str, str]
     evidence: Evidence
 
     @property
     def source(self) -> str:
         """Who the entry comes from: the software, an app, or ``annotation:<convention>``, the
         first field of its id ``<source>/<version>/<level>/<slot>/<layer or table>/<column>``; one id
-        with two kinds is two entries."""
+        with two keys is two entries."""
         return self.entry_id.partition("/")[0]
 
     def on(self, level: str, /) -> SourceEntry | None:
@@ -131,23 +129,12 @@ class SourceEntry(FrozenModel):
 
 
 class Key(FrozenModel):
-    """One access key of a set: the name callers ask by, standing for a kind and the qualifier
-    values it fixes; a qualifier it does not fix stays open."""
+    """One access key of a set: the name callers ask by, what it means, and its
+    controlled-vocabulary accessions."""
 
     key: str
-    kind: str
-    fixed: dict[str, str] = Field(default_factory=dict)
+    definition: str
     cv_accession: tuple[str, ...] = ()
-
-    def accepted(self) -> dict[str, tuple[str, ...]]:
-        """The qualifier values a request for this key accepts, besides its kind."""
-        return {name: (value,) for name, value in self.fixed.items()}
-
-    def describes(self, kind: str, qualifiers: Mapping[str, str], /) -> bool:
-        """Whether an entry of this kind with these qualifiers has this key."""
-        return kind == self.kind and all(
-            qualifiers.get(name) == value for name, value in self.fixed.items()
-        )
 
 
 class RuleVariant(FrozenModel):
@@ -158,26 +145,20 @@ class RuleVariant(FrozenModel):
 
 
 class VendorEntries(FrozenModel):
-    """Every reviewed rule variant of one vendor and the entries one consumer needs from it."""
+    """Every reviewed rule variant of one vendor and the entries one consumer needs from it.
+
+    An entry's level and versions are a rule variant of the vendor's: one a packaged entry
+    names.
+    """
 
     software_name: str
     variants: tuple[RuleVariant, ...]
     entries: tuple[SourceEntry, ...]
 
     @model_validator(mode="after")
-    def _consistent(self) -> VendorEntries:
-        if _ids_repeat(self.entries):
-            raise ValueError(f"{self.software_name}: duplicate entry ids")
+    def _declared(self) -> VendorEntries:
         declared = {(variant.software_version_pattern, variant.level) for variant in self.variants}
-        if len(declared) != len(self.variants):
-            raise ValueError(f"{self.software_name}: duplicate rule variants")
         for entry in self.entries:
-            if not entry.software_version_pattern:
-                raise ValueError(f"{self.software_name}: {entry.reference} lists no version")
-            if entry.reference.name is None:
-                raise ValueError(f"{self.software_name}: a vendor entry names its column")
-            if entry.reference.level == ANY:
-                raise ValueError(f"{self.software_name}: a vendor entry names its level")
             undeclared = {
                 (pattern, entry.reference.level) for pattern in entry.software_version_pattern
             } - declared
@@ -211,18 +192,6 @@ class ProducerEntries(FrozenModel):
     requires: tuple[str, ...] = ()
     instruction: str | None = None
     entries: tuple[SourceEntry, ...]
-
-    @model_validator(mode="after")
-    def _consistent(self) -> ProducerEntries:
-        if _ids_repeat(self.entries):
-            raise ValueError(f"{self.label}: duplicate entry ids")
-        if any(entry.software_version_pattern for entry in self.entries):
-            raise ValueError(f"{self.label}: app entries apply to every software version")
-        if any(entry.reference.prefix is not None for entry in self.entries):
-            raise ValueError(f"{self.label}: prefixes belong to annotation entries")
-        if bool(self.requires) != (self.instruction is not None):
-            raise ValueError(f"{self.label}: an instruction comes with a required run")
-        return self
 
     @property
     def label(self) -> str:
@@ -262,16 +231,6 @@ class AnnotationEntries(FrozenModel):
 
     convention: Convention
     entries: tuple[SourceEntry, ...]
-
-    @model_validator(mode="after")
-    def _consistent(self) -> AnnotationEntries:
-        if _ids_repeat(self.entries):
-            raise ValueError(f"{self.label}: duplicate entry ids")
-        if any(entry.software_version_pattern for entry in self.entries):
-            raise ValueError(f"{self.label}: annotation entries apply to every software version")
-        if any(entry.reference.location != "obs" for entry in self.entries):
-            raise ValueError(f"{self.label}: annotation entries name obs columns")
-        return self
 
     @property
     def label(self) -> str:
@@ -325,8 +284,7 @@ class ReviewedRule:
 
 
 class LoadedSet:
-    """One set's vendor entries, checked against its vocabulary and indexed by software and
-    version.
+    """One set's vendor entries, indexed by software and version.
 
     ``producers`` hold the fields apps write after conversion and ``annotations`` the
     sample-annotation fields; both apply to every software version. A set made only of them has no vendor entries and needs
@@ -367,16 +325,7 @@ class LoadedSet:
         self.requirements = requirements
         self.keys = keys
         self._by_key = {found.key: found for found in keys}
-        if len(self._by_key) != len(keys):
-            raise ValueError("a key repeats in the set")
         self._by_version: dict[tuple[str, str, str], ReviewedRule] = {}
-        entries = [entry for source in self.sources() for entry in source.entries]
-        if _ids_repeat(entries):
-            raise ValueError("an entry id repeats across the set's sources")
-        _check_keys(vocabulary, keys, entries)
-        for row in requirements:
-            if row.key not in self._by_key:
-                raise ValueError(f"requirement on {row.level}: unknown key {row.key!r}")
         for vendor in vendors:
             for variant in vendor.variants:
                 key = (vendor.software_name, variant.software_version_pattern, variant.level)
@@ -420,33 +369,6 @@ class LoadedSet:
         return next((row for row in self.requirements if row.asked(level, location, key)), None)
 
 
-def _ids_repeat(entries: Sequence[SourceEntry], /) -> bool:
-    """Whether two entries share an id and a key; one id may carry two kinds."""
-    ids = [(entry.entry_id, entry.key) for entry in entries]
-    return len(ids) != len(set(ids))
-
-
-def _check_keys(
-    vocabulary: SetVocabulary, keys: Sequence[Key], entries: Sequence[SourceEntry]
-) -> None:
-    """Require every key to name admitted values and every entry to carry admitted qualifiers
-    and the kind and fixed values of the key it records; another key may describe it too."""
-    by_key = {found.key: found for found in keys}
-    for found in keys:
-        try:
-            vocabulary.check_predicate(found.kind, found.accepted())
-        except ValueError as error:
-            raise ValueError(f"key {found.key!r}: {error}") from error
-    for entry in entries:
-        try:
-            vocabulary.check_description(entry.kind, entry.qualifiers)
-        except ValueError as error:
-            raise ValueError(f"{entry.entry_id}: {error}") from error
-        key = by_key.get(entry.key)
-        if key is None or not key.describes(entry.kind, entry.qualifiers):
-            raise ValueError(f"{entry.entry_id}: its key {entry.key!r} does not describe it")
-
-
 class SetDescription(FrozenModel):
     """What one set holds and who uses it."""
 
@@ -454,38 +376,12 @@ class SetDescription(FrozenModel):
     used_by: tuple[str, ...]
 
 
-TABLES = (
-    "sets",
-    "terms",
-    "kinds",
-    "qualifiers",
-    "qualifier_values",
-    "catalog",
-    "producers",
-)
-"""The CSV tables a catalog folder holds, each named ``<table>.csv``; ``datapackage.json``
-declares their columns."""
+SCHEMA = "schema.sql"
+"""The one description of the catalog tables, in the data folder: their columns, the rules on
+them and the format version. Each table is a CSV file of its name."""
 
-type Row = dict[str, str]
-
-
-class _Field(TypedDict):
-    name: str
-
-
-class _Schema(TypedDict):
-    fields: list[_Field]
-    primaryKey: list[str]
-
-
-class _Resource(TypedDict):
-    name: str
-    schema: _Schema
-
-
-class _DataPackage(TypedDict):
-    version: str
-    resources: list[_Resource]
+type Row = dict[str, str | None]
+"""One row read back from the catalog database; an empty CSV cell is ``None``."""
 
 
 def _data() -> Traversable:
@@ -493,340 +389,287 @@ def _data() -> Traversable:
 
 
 @cache
-def _datapackage() -> _DataPackage:
-    text = _data().joinpath("datapackage.json").read_text("utf-8")
-    return TypeAdapter(_DataPackage).validate_json(text)
+def _schema() -> str:
+    return _data().joinpath(SCHEMA).read_text("utf-8")
 
 
-def catalog_version() -> str:
-    """The version of the catalog tables, as ``datapackage.json`` records it."""
-    return _datapackage()["version"]
+def _database() -> sqlite3.Connection:
+    """An empty in-memory database of the catalog tables, built by ``schema.sql``."""
+    connection = sqlite3.connect(":memory:")
+    connection.row_factory = sqlite3.Row
+    connection.executescript(_schema())
+    return connection
 
 
 @cache
-def _schemas() -> dict[str, _Schema]:
-    return {resource["name"]: resource["schema"] for resource in _datapackage()["resources"]}
+def catalog_version() -> str:
+    """The format version of the catalog tables, as the ``format`` view of ``schema.sql``
+    records it."""
+    with closing(_database()) as connection:
+        return str(connection.execute("SELECT version FROM format").fetchone()[0])
 
 
-def _table(folder: Traversable, table: str, /) -> tuple[Row, ...]:
-    """Every row of one table in a folder; none when the folder has no such file.
+@cache
+def catalog_tables() -> tuple[str, ...]:
+    """The tables ``schema.sql`` declares, in its order."""
+    with closing(_database()) as connection:
+        query = "SELECT name FROM sqlite_schema WHERE type = 'table' ORDER BY rowid"
+        return tuple(str(row[0]) for row in connection.execute(query))
+
+
+@dataclass(frozen=True, slots=True)
+class Tables:
+    """The checked rows of every set: its row of ``sets``, its keys, the key locations it
+    states a requirement for, and its fields with who writes each (``writer``: vendor, app or
+    annotation), each in CSV order."""
+
+    sets: tuple[Row, ...]
+    keys: tuple[Row, ...]
+    requirements: tuple[Row, ...]
+    fields: tuple[Row, ...]
+
+
+_FIELDS = """
+SELECT f."set", f.source, f.software, f.version, f.location, f.name, f."key", f.basis,
+       f.evidence_url, w.writer
+FROM fields f
+JOIN field_writers w USING ("set", source, location, name, "key")
+ORDER BY f.rowid
+"""
+
+
+def load_tables(packaged: Traversable, plugins: Mapping[str, Traversable]) -> Tables:
+    """Load the packaged folder's tables and every plugin folder's into one in-memory database
+    built by ``schema.sql``, check them there, and read them back.
+
+    Each CSV header must name its table's columns. Rows go in with empty cells as ``NULL``; a row
+    breaking ``NOT NULL``, a key or a named ``CHECK`` is refused. Then every foreign key must
+    find its row and every ``check_*`` view must be empty; a ``notice_*`` view's rows are logged
+    as warnings. A plugin folder holds the rows of its own set alone; a table without a ``set``
+    column, ``versions``, is the packaged folder's.
 
     Raises:
-        ValueError: The header differs from the columns ``datapackage.json`` declares, or two
-            rows share a primary key.
+        ValueError: A plugin folder holds rows of another set, or the tables break a rule; every
+            problem is listed, with its CSV line where it has one and the rule's name.
     """
-    path = folder.joinpath(f"{table}.csv")
-    if not path.is_file():
-        return ()
-    schema = _schemas()[table]
-    reader = csv.DictReader(io.StringIO(path.read_text("utf-8")))
-    columns = [found["name"] for found in schema["fields"]]
-    if reader.fieldnames != columns:
-        raise ValueError(f"{table}.csv has the columns {reader.fieldnames}, not {columns}")
-    rows = tuple(reader)
-    keys = Counter(tuple(row[name] for name in schema["primaryKey"]) for row in rows)
-    repeated = sorted(key for key, count in keys.items() if count > 1)
-    if repeated:
-        raise ValueError(f"{table}.csv repeats the keys {repeated}")
-    return rows
-
-
-def _set_names(folder: Traversable, /) -> list[str]:
-    """The sets a folder describes, in table order, after checking every row names one of them.
-
-    Raises:
-        ValueError: A table has rows of a set that ``sets.csv`` does not describe.
-    """
-    names = [row["set"] for row in _table(folder, "sets")]
-    for table in TABLES:
-        stray = sorted({row["set"] for row in _table(folder, table)} - set(names))
-        if stray:
-            raise ValueError(f"{table}.csv has rows of undescribed sets {stray}")
-    return names
-
-
-def _load(folder: Traversable, name: str, /) -> LoadedSet:
-    """Load one set's rows from a folder of catalog tables and check them.
-
-    An entry id names the entry's source and version: vendor entries their quantification software and
-    a label of ``versions.csv``, or ``*`` for every version; such a set reviews every level the
-    packaged entries name for each version. A source ``producers.csv`` names is an app; its entries
-    and ``annotation:<convention>`` entries apply to every software version.
-    """
-
-    def rows(table: str) -> list[Row]:
-        return [row for row in _table(folder, table) if row["set"] == name]
-
-    description, vocabulary = _vocabulary(
-        name, rows("sets"), rows("kinds"), rows("qualifiers"), rows("qualifier_values")
-    )
-    keys, requirements = _terms(name, vocabulary, rows("terms"))
-    by_key = {found.key: found for found in keys}
-    _check_mapped(name, rows("catalog"), rows("terms"), by_key)
-    fields: dict[tuple[str, str], list[Row]] = {}
-    for row in rows("catalog"):
-        fields.setdefault((_entry_id(row), row["key"]), []).append(row)
-    by_source: dict[str, list[SourceEntry]] = {}
-    for (found, key), field in fields.items():
-        named = entry_id(found)
-        entry = _entry(name, field, named, by_key[key])
-        by_source.setdefault(named.source, []).append(entry)
-    runs = {row["producer"]: row for row in rows("producers")}
-    vendors: dict[str, tuple[SourceEntry, ...]] = {}
-    producers: list[ProducerEntries] = []
-    annotations: list[AnnotationEntries] = []
-    for source, entries in by_source.items():
-        prefix, _, named = source.partition(":")
-        if prefix == "annotation":
-            annotations.append(
-                AnnotationEntries.model_validate({"convention": named, "entries": entries})
-            )
-        elif source in runs:
-            run = runs.pop(source)
-            producers.append(
-                ProducerEntries(
-                    producer=source,
-                    requires=tuple(run["requires"].split(".")) if run["requires"] else (),
-                    instruction=run["instruction"] or None,
-                    entries=tuple(entries),
+    with closing(_database()) as connection:
+        folders: list[tuple[str | None, Traversable]] = [(None, packaged), *plugins.items()]
+        read = {
+            (name, table): _csv(folder, table)
+            for name, folder in folders
+            for table in catalog_tables()
+            if name is None or "set" in _columns(connection, table)
+        }
+        for name in plugins:
+            described = list(
+                dict.fromkeys(
+                    found
+                    for table in catalog_tables()
+                    if (name, table) in read
+                    for found in _sets_named(read[(name, table)])
                 )
             )
-        else:
-            vendors[source] = tuple(entries)
-    if runs:
-        raise ValueError(f"{name}: producers.csv names apps without entries {sorted(runs)}")
+            if described != [name]:
+                raise ValueError(f"the plugin folder of {name!r} describes the sets {described}")
+        lines: dict[tuple[str, int], str] = {}
+        errors = [
+            error
+            for (_, table), found in read.items()
+            for error in _insert(connection, table, found, lines)
+        ]
+        if errors:
+            raise ValueError("\n".join(errors))
+        errors = [*_foreign_keys(connection, lines), *_views(connection, "check_")]
+        if errors:
+            raise ValueError("\n".join(errors))
+        for notice in _views(connection, "notice_"):
+            logger.warning("%s", notice)
+        return Tables(
+            sets=_select(connection, "SELECT * FROM sets ORDER BY rowid"),
+            keys=_select(connection, "SELECT * FROM keys ORDER BY rowid"),
+            requirements=_select(
+                connection,
+                'SELECT "set", "key", level, slot, requirement FROM key_locations '
+                "WHERE requirement IS NOT NULL ORDER BY rowid",
+            ),
+            fields=_select(connection, _FIELDS),
+        )
+
+
+type _Csv = tuple[str, list[str], list[tuple[int, list[str]]]]
+"""A CSV file's path, header, and rows with their line numbers."""
+
+
+def _csv(folder: Traversable, table: str) -> _Csv:
+    """One table's CSV file in a folder; no header and no rows when the folder has none."""
+    path = folder.joinpath(f"{table}.csv")
+    if not path.is_file():
+        return str(path), [], []
+    reader = csv.reader(io.StringIO(path.read_text("utf-8")))
+    header = next(reader, [])
+    return str(path), header, [(reader.line_num, row) for row in reader if row]
+
+
+def _sets_named(found: _Csv) -> list[str]:
+    """The set each row of a CSV file names, in its ``set`` column."""
+    _, header, rows = found
+    if "set" not in header:
+        return []
+    column = header.index("set")
+    return [row[column] for _, row in rows if len(row) > column]
+
+
+def _columns(connection: sqlite3.Connection, table: str) -> list[str]:
+    """A table's CSV columns: ``PRAGMA table_info`` leaves the generated ones out."""
+    return [str(row["name"]) for row in connection.execute(f'PRAGMA table_info("{table}")')]
+
+
+def _insert(
+    connection: sqlite3.Connection, table: str, found: _Csv, lines: dict[tuple[str, int], str]
+) -> list[str]:
+    """Insert one CSV file's rows, recording where each came from; what was refused, and why."""
+    path, header, rows = found
+    if not rows and not header:
+        return []
+    columns = _columns(connection, table)
+    if header != columns:
+        return [f"{path}: the header {header} is not the columns of {table}, {columns}"]
+    names = ", ".join(f'"{column}"' for column in columns)
+    insert = f'INSERT INTO "{table}" ({names}) VALUES ({", ".join("?" * len(columns))})'
+    refused: list[str] = []
+    for line, row in rows:
+        where = f"{path}:{line}"
+        if len(row) != len(columns):
+            refused.append(f"{where}: {len(row)} cells, not the {len(columns)} of the header")
+            continue
+        try:
+            cursor = connection.execute(insert, [cell or None for cell in row])
+        except sqlite3.IntegrityError as error:
+            refused.append(f"{where}: {error}")
+            continue
+        lines[(table, cursor.lastrowid or 0)] = where
+    return refused
+
+
+def _foreign_keys(
+    connection: sqlite3.Connection, lines: Mapping[tuple[str, int], str]
+) -> list[str]:
+    """Every row whose foreign key finds no row, where it came from and the key it breaks."""
+    found: list[str] = []
+    for table, rowid, parent, key in connection.execute("PRAGMA foreign_key_check"):
+        columns = [
+            str(row["from"])
+            for row in connection.execute(f'PRAGMA foreign_key_list("{table}")')
+            if row["id"] == key
+        ]
+        found.append(
+            f"{lines[(table, rowid)]}: foreign key {table}({', '.join(columns)}) -> {parent} "
+            "finds no row"
+        )
+    return found
+
+
+def _views(connection: sqlite3.Connection, prefix: str) -> list[str]:
+    """Every row of the views whose name starts with ``prefix``, each named by its view."""
+    query = "SELECT name FROM sqlite_schema WHERE type = 'view' ORDER BY rowid"
+    views = [str(row[0]) for row in connection.execute(query) if str(row[0]).startswith(prefix)]
+    return [
+        f"{view}: " + ", ".join(f"{column}={value}" for column, value in dict(row).items())
+        for view in views
+        for row in connection.execute(f'SELECT * FROM "{view}"')
+    ]
+
+
+def _select(connection: sqlite3.Connection, query: str) -> tuple[Row, ...]:
+    return tuple(cast(Row, dict(row)) for row in connection.execute(query))
+
+
+def _load(tables: Tables, name: str) -> LoadedSet:
+    """One set from the checked tables: its sets row, keys, requirements, and its fields as
+    vendor, app and annotation entries.
+
+    A vendor entry's version is a label of ``versions.csv``, or ``*`` for every version; such a
+    set reviews every level the packaged entries name for each version. The set's producer, the
+    app its ``sets`` row names, writes the app entries; app and ``annotation:<convention>``
+    entries apply to every software version.
+    """
+    head = next(row for row in tables.sets if row["set"] == name)
+    keys = tuple(
+        Key(
+            key=_text(row, "key"),
+            definition=_text(row, "definition"),
+            cv_accession=tuple(_text(row, "cv_accession").split(";"))
+            if row["cv_accession"]
+            else (),
+        )
+        for row in tables.keys
+        if row["set"] == name
+    )
+    requirements = tuple(
+        RequirementRow.model_validate(
+            {
+                "level": row["level"],
+                "location": row["slot"],
+                "key": row["key"],
+                "requirement": row["requirement"],
+            }
+        )
+        for row in tables.requirements
+        if row["set"] == name
+    )
+    by_writer: dict[str, dict[str, list[SourceEntry]]] = {
+        "vendor": {},
+        "app": {},
+        "annotation": {},
+    }
+    for row in tables.fields:
+        if row["set"] == name:
+            writer = by_writer[_text(row, "writer")]
+            writer.setdefault(_text(row, "software"), []).append(_entry(row))
+    producers = tuple(
+        ProducerEntries(
+            producer=software,
+            requires=tuple(_text(head, "requires").split(".")),
+            instruction=head["instruction"],
+            entries=tuple(entries),
+        )
+        for software, entries in by_writer["app"].items()
+    )
+    annotations = tuple(
+        AnnotationEntries.model_validate(
+            {"convention": software.partition(":")[2], "entries": entries}
+        )
+        for software, entries in by_writer["annotation"].items()
+    )
     return LoadedSet(
-        vocabulary,
+        SetVocabulary(prefix=_text(head, "prefix"), definition=_text(head, "definition")),
         catalog_version(),
-        _vendors(name, vendors),
-        description,
-        tuple(producers),
-        tuple(annotations),
+        _vendors(name, by_writer["vendor"]),
+        _description(head),
+        producers,
+        annotations,
         requirements,
         keys,
     )
 
 
-def _vocabulary(
-    name: str,
-    sets: Sequence[Row],
-    kinds: Sequence[Row],
-    qualifiers: Sequence[Row],
-    values: Sequence[Row],
-) -> tuple[SetDescription, SetVocabulary]:
-    """A set's description and vocabulary from its row of ``sets.csv``, its kinds, its qualifiers
-    and their values.
-
-    Raises:
-        ValueError: ``sets.csv`` describes the set other than once, ``qualifiers.csv`` declares
-            ``kind``, or ``qualifier_values.csv`` defines a value of no qualifier.
-    """
-    if len(sets) != 1:
-        raise ValueError(f"sets.csv has {len(sets)} rows describing the set {name!r}")
-    head = sets[0]
-    definitions = {row["qualifier"]: row["definition"] for row in qualifiers}
-    if "kind" in definitions:
-        raise ValueError(f"{name}: qualifiers.csv declares 'kind'; kinds.csv holds the kinds")
-    defined: dict[str, dict[str, str]] = {qualifier: {} for qualifier in definitions}
-    for row in values:
-        if row["qualifier"] not in defined:
-            raise ValueError(
-                f"{name}: qualifier_values.csv defines {row['value']!r} of no qualifier"
-            )
-        defined[row["qualifier"]][row["value"]] = row["definition"]
-    description = _description(head)
-    vocabulary = SetVocabulary(
-        prefix=head["prefix"],
-        definition=head["definition"],
-        kind_definition=head["kind_definition"],
-        kinds={row["kind"]: row["definition"] for row in kinds},
-        qualifiers={
-            qualifier: Qualifier(definition=definition, values=defined[qualifier])
-            for qualifier, definition in definitions.items()
-        },
-    )
-    return description, vocabulary
+def _text(row: Row, column: str) -> str:
+    """A column ``schema.sql`` declares ``NOT NULL``, or one the row's rules fill."""
+    return cast(str, row[column])
 
 
 def _description(head: Row) -> SetDescription:
-    """What a set holds and who uses it, from its ``sets.csv`` row."""
-    return SetDescription(purpose=head["purpose"], used_by=tuple(head["used_by"].split(";")))
-
-
-def _check_mapped(
-    name: str, rows: Sequence[Row], terms: Sequence[Row], keys: Mapping[str, Key], /
-) -> None:
-    """Require every ``catalog.csv`` row to map a term ``terms.csv`` defines at its location and
-    to agree with the term's key: its kind and PSI-MS terms, and ``fixed`` true exactly on the
-    qualifiers the key fixes, with the value it fixes. Log a warning for each term no row maps
-    yet; a row of every level (``*``) maps the term on each level.
-
-    Raises:
-        ValueError: A row maps no term, is no valid qualifier pair, or disagrees with its key.
-    """
-    places = {(row["key"], row["location"]) for row in terms}
-    stray = sorted({(row["key"], row["location"]) for row in rows} - places)
-    if stray:
-        raise ValueError(f"{name}: catalog.csv maps terms terms.csv does not define: {stray}")
-    for row in rows:
-        _check_row(f"{name}: {_entry_id(row)}", row, keys[row["key"]])
-    mapped = {(row["key"], row["location"]) for row in rows}
-    everywhere = {
-        (key, location.partition("/")[2]) for key, location in mapped if location.startswith("*/")
-    }
-    unmapped = [
-        term
-        for term in dict.fromkeys((row["key"], row["location"]) for row in terms)
-        if term not in mapped and (term[0], term[1].partition("/")[2]) not in everywhere
-    ]
-    if unmapped:
-        logger.warning("%s: no catalog.csv row maps the terms %s yet", name, unmapped)
-
-
-def _check_row(label: str, row: Row, key: Key, /) -> None:
-    """Require one ``catalog.csv`` row to agree with its key.
-
-    Raises:
-        ValueError: The row is no valid qualifier pair, or its kind, PSI-MS terms or ``fixed``
-            differ from what its key states.
-    """
-    pair = _pair(label, row)
-    cv_accession = ";".join(key.cv_accession)
-    if (row["kind"], row["cv_accession"]) != (key.kind, cv_accession):
-        raise ValueError(
-            f"catalog.csv: {label} has the kind {row['kind']!r} and the PSI-MS terms "
-            f"{row['cv_accession']!r}; its key {key.key!r} has {key.kind!r} and {cv_accession!r}"
-        )
-    fixes = row["fixed"] == "true"
-    if fixes != (row["qualifier"] in key.fixed) or (
-        fixes and not pair.items() <= key.fixed.items()
-    ):
-        raise ValueError(
-            f"catalog.csv: {label} has fixed {row['fixed']!r} for {pair}; its key {key.key!r} "
-            f"fixes {key.fixed}"
-        )
-
-
-def _entry_id(row: Row, /) -> str:
-    """A ``catalog.csv`` row's entry id, its source, location and name joined by ``/``."""
-    return f"{row['source']}/{row['location']}/{row['name']}"
-
-
-def _pair(label: str, row: Row, /) -> dict[str, str]:
-    """A row's qualifier and value as one mapping, empty when the row has neither.
-
-    Raises:
-        ValueError: The row has a qualifier without a value or a value without a qualifier, its
-            qualifier is ``kind``, or its ``fixed`` is neither ``true`` nor ``false``, or
-            ``true`` without a qualifier.
-    """
-    qualifier, value, fixed = row["qualifier"], row["value"], row["fixed"]
-    if bool(qualifier) != bool(value):
-        raise ValueError(f"catalog.csv: {label} has a qualifier and a value only together")
-    if qualifier == "kind":
-        raise ValueError(f"catalog.csv: {label} qualifies the kind, which its kind column holds")
-    if fixed not in ("true", "false") or (fixed == "true" and not qualifier):
-        raise ValueError(
-            f"catalog.csv: {label} has fixed {fixed!r}; true on a row with a qualifier, else false"
-        )
-    return {qualifier: value} if qualifier else {}
-
-
-def _terms(
-    name: str, vocabulary: SetVocabulary, rows: Sequence[Row]
-) -> tuple[tuple[Key, ...], Requirements]:
-    """A set's keys and requirements from its ``terms.csv`` rows. A term is one key at one
-    location, with one row per qualifier value its key fixes, or one row with neither; its
-    requirement, if any, is the same on all its rows.
-
-    Raises:
-        ValueError: A key is inconsistent (see :func:`_key`) or names a kind or value the
-            vocabulary does not admit, or a term has two requirements or one not admitted.
-    """
-    by_key: dict[str, list[Row]] = {}
-    by_term: dict[tuple[str, str], list[Row]] = {}
-    for row in rows:
-        by_key.setdefault(row["key"], []).append(row)
-        by_term.setdefault((row["key"], row["location"]), []).append(row)
-    keys = tuple(_key(name, key, found) for key, found in by_key.items())
-    for found in keys:
-        try:
-            vocabulary.check_predicate(found.kind, found.accepted())
-        except ValueError as error:
-            raise ValueError(f"{name}: key {found.key!r}: {error}") from error
-    requirements: list[RequirementRow] = []
-    for (key, location), found in by_term.items():
-        needs = sorted({row["requirement"] for row in found})
-        if len(needs) != 1:
-            raise ValueError(f"{name}: term {key!r} at {location} has the requirements {needs}")
-        if needs[0]:
-            level, _, attribute = location.partition("/")
-            requirements.append(
-                RequirementRow.model_validate(
-                    {"level": level, "location": attribute, "key": key, "requirement": needs[0]}
-                )
-            )
-    return keys, tuple(requirements)
-
-
-def _key(name: str, key: str, rows: Sequence[Row], /) -> Key:
-    """One key from its ``terms.csv`` rows: one kind and one PSI-MS term list on every row, and
-    the same qualifier values fixed at every location.
-
-    Raises:
-        ValueError: The key has two kinds or PSI-MS term lists, a row has half a qualifier pair
-            or qualifies the kind, a term mixes a row without a pair with pair rows, or two
-            locations fix different values.
-    """
-    kinds = sorted({row["kind"] for row in rows})
-    terms = sorted({row["cv_accession"] for row in rows})
-    if len(kinds) != 1 or len(terms) != 1:
-        raise ValueError(
-            f"{name}: key {key!r} has the kinds {kinds} and the PSI-MS terms {terms}; every row "
-            "of a key has one of each"
-        )
-    by_location: dict[str, list[tuple[str, str]]] = {}
-    for row in rows:
-        qualifier, value = row["qualifier"], row["value"]
-        if bool(qualifier) != bool(value) or qualifier == "kind":
-            raise ValueError(
-                f"terms.csv: {name}: {key!r} at {row['location']} has the qualifier "
-                f"{qualifier!r} and the value {value!r}; a pair names a qualifier other than kind"
-            )
-        by_location.setdefault(row["location"], []).append((qualifier, value))
-    fixes: set[tuple[tuple[str, str], ...]] = set()
-    for location, pairs in by_location.items():
-        if ("", "") in pairs and len(pairs) > 1:
-            raise ValueError(f"terms.csv: {name}: {key!r} at {location} has a row without a pair")
-        fixes.add(tuple(sorted(pair for pair in pairs if pair != ("", ""))))
-    if len(fixes) != 1:
-        raise ValueError(
-            f"{name}: key {key!r} fixes {sorted(fixes)} at different locations; a key fixes the "
-            "same values everywhere"
-        )
-    return Key(
-        key=key,
-        kind=kinds[0],
-        fixed=dict(fixes.pop()),
-        cv_accession=tuple(terms[0].split(";")) if terms[0] else (),
+    """What a set holds and who uses it, from its ``sets`` row."""
+    return SetDescription(
+        purpose=_text(head, "purpose"), used_by=tuple(_text(head, "used_by").split(";"))
     )
 
 
-def _entry(name: str, rows: Sequence[Row], named: EntryId, key: Key) -> SourceEntry:
-    """One entry from its ``catalog.csv`` rows, one per qualifier, its parsed id and its key;
-    the table's primary key keeps a qualifier to one row.
-
-    Raises:
-        ValueError: The rows differ in basis or evidence.
-    """
-    label = f"{name}: {_entry_id(rows[0])}"
-    qualifiers = {
-        qualifier: value for row in rows for qualifier, value in _pair(label, row).items()
-    }
-    evidence = {(row["basis"], row["evidence_url"]) for row in rows}
-    if len(evidence) != 1:
-        raise ValueError(f"catalog.csv: {label} has two bases or evidence URLs; one per field")
-    basis, url = evidence.pop()
+def _entry(row: Row) -> SourceEntry:
+    """One entry from its ``fields`` row; its id is the row's source, location and name joined
+    by ``/``."""
+    text = f"{row['source']}/{row['location']}/{row['name']}"
+    named = entry_id(text)
     prefix = named.name.removesuffix("*") if named.name.endswith("*") else None
     reference = Reference(
         level=named.level,
@@ -836,19 +679,15 @@ def _entry(name: str, rows: Sequence[Row], named: EntryId, key: Key) -> SourceEn
         prefix=prefix,
     )
     return SourceEntry(
-        entry_id=_entry_id(rows[0]),
+        entry_id=text,
         software_version_pattern=version_patterns(named.source, named.version),
         reference=reference,
-        key=key.key,
-        kind=key.kind,
-        qualifiers=qualifiers,
-        evidence=Evidence(basis=basis, source=url or None),
+        key=_text(row, "key"),
+        evidence=Evidence(basis=_text(row, "basis"), source=row["evidence_url"]),
     )
 
 
-def _vendors(
-    name: str, entries: Mapping[str, tuple[SourceEntry, ...]]
-) -> tuple[VendorEntries, ...]:
+def _vendors(name: str, entries: Mapping[str, list[SourceEntry]]) -> tuple[VendorEntries, ...]:
     """One vendor's entries per software of ``versions.csv``, each reviewing every level the packaged
     entries name for its versions, when the set has vendor entries; none otherwise."""
     if not entries:
@@ -863,26 +702,36 @@ def _vendors(
         raise ValueError(f"{name}: no packaged rule declares the software {unknown}")
     return tuple(
         VendorEntries(
-            software_name=software, variants=tuple(found), entries=entries.get(software, ())
+            software_name=software,
+            variants=tuple(found),
+            entries=tuple(entries.get(software, ())),
         )
         for software, found in variants.items()
     )
 
 
+type _Plugins = tuple[tuple[str, Traversable], ...]
+
+
+@cache
+def _tables(plugins: _Plugins) -> Tables:
+    """The packaged tables and these plugin folders', loaded into one database and checked."""
+    return load_tables(_data(), dict(plugins))
+
+
 @cache
 def packaged_descriptions() -> dict[str, SetDescription]:
     """Return every packaged set's description, by set name."""
-    heads = {row["set"]: row for row in _table(_data(), "sets")}
-    return {name: _description(heads[name]) for name in _set_names(_data())}
+    return {_text(row, "set"): _description(row) for row in _tables(()).sets}
 
 
 @cache
 def packaged_set(name: str, /) -> LoadedSet:
-    """Load and cross-check one packaged set against its vocabulary."""
+    """Load one packaged set from the checked packaged tables."""
     descriptions = packaged_descriptions()
     if name not in descriptions:
         raise ValueError(f"unknown set {name!r}; packaged: {list(descriptions)}")
-    return _load(_data(), name)
+    return _load(_tables(()), name)
 
 
 PLUGIN_GROUP = "apb_catalog.sets"
@@ -909,31 +758,22 @@ def _plugin_folders() -> dict[str, Traversable]:
     return plugin_folders(entry_points(group=PLUGIN_GROUP))
 
 
+def _plugins() -> _Plugins:
+    """The plugin folders as a cache key, by set name."""
+    return tuple(_plugin_folders().items())
+
+
 def set_descriptions() -> dict[str, SetDescription]:
-    """Return every packaged and plugin set's description, by set name.
+    """Return every packaged and plugin set's description, by set name; the plugin sets load
+    into one database with the packaged ones, so set names and prefixes stay unique.
 
     Raises:
-        ValueError: A plugin set has a packaged set's name, or two sets share a prefix.
+        ValueError: A plugin set has a packaged set's name, or the tables break a rule.
     """
-    packaged = packaged_descriptions()
-    plugins = _plugin_folders()
-    clashing = sorted(set(packaged) & set(plugins))
+    clashing = sorted(set(packaged_descriptions()) & set(_plugin_folders()))
     if clashing:
         raise ValueError(f"plugin sets {clashing} have the names of packaged sets")
-    prefixes = {
-        **_packaged_prefixes(),
-        **{name: _plugin_set(name).vocabulary.prefix for name in plugins},
-    }
-    shared = sorted(prefix for prefix, count in Counter(prefixes.values()).items() if count > 1)
-    if shared:
-        raise ValueError(f"sets share the prefixes {shared}: {prefixes}")
-    return {**packaged, **{name: _plugin_set(name).description for name in plugins}}
-
-
-@cache
-def _packaged_prefixes() -> dict[str, str]:
-    """Every packaged set's prefix, by set name, from ``sets.csv``."""
-    return {row["set"]: row["prefix"] for row in _table(_data(), "sets")}
+    return {_text(row, "set"): _description(row) for row in _tables(_plugins()).sets}
 
 
 def load_set(name: str, /) -> LoadedSet:
@@ -948,18 +788,10 @@ def load_set(name: str, /) -> LoadedSet:
             f"unknown set {name!r}; packaged: {list(packaged_descriptions())}, "
             f"plugins: {list(_plugin_folders())}"
         )
-    return packaged_set(name) if name in packaged_descriptions() else _plugin_set(name)
+    return packaged_set(name) if name in packaged_descriptions() else _plugin_set(_plugins(), name)
 
 
 @cache
-def _plugin_set(name: str, /) -> LoadedSet:
-    """Load one plugin set, whose folder holds the tables of that set alone.
-
-    Raises:
-        ValueError: The folder describes another set.
-    """
-    folder = _plugin_folders()[name]
-    described = _set_names(folder)
-    if described != [name]:
-        raise ValueError(f"the plugin folder of {name!r} describes the sets {described}")
-    return _load(folder, name)
+def _plugin_set(plugins: _Plugins, name: str) -> LoadedSet:
+    """Load one plugin set from the tables checked with every installed plugin's."""
+    return _load(_tables(plugins), name)

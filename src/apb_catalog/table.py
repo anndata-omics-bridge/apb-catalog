@@ -22,13 +22,12 @@ KEY_COLUMNS = (
     "table",
     "name",
 )
-"""The columns before the meaning; ``key``, ``kind``, ``qualifier.<name>`` for each other
-qualifier, ``requirement`` and ``entry_id`` follow."""
+"""The columns before the meaning; ``key``, ``requirement`` and ``entry_id`` follow."""
 
+TABLE_COLUMNS = (*KEY_COLUMNS, "key", "requirement", "entry_id")
+"""Every column of :func:`catalog_table`."""
 
-def qualifier_names(sources: LoadedSet, /) -> tuple[str, ...]:
-    """The set's qualifiers, in vocabulary order; the kind is a column of its own."""
-    return tuple(sources.vocabulary.qualifiers)
+TABLE_SCHEMA: dict[str, type[pl.DataType]] = dict.fromkeys(TABLE_COLUMNS, pl.String)
 
 
 def entry_version(entry: SourceEntry, software_version_pattern: str | None) -> str:
@@ -56,7 +55,7 @@ def entry_row(
     entry: SourceEntry,
 ) -> dict[str, object]:
     """One table row: who writes the field and for which version, where it lives, its key and
-    qualifiers, its requirement."""
+    its requirement."""
     reference = entry.reference
     row = next((row for row in sources.requirements if row.describes(entry)), None)
     return {
@@ -69,8 +68,6 @@ def entry_row(
         "table": reference.table,
         "name": field_name(entry),
         "key": entry.key,
-        "kind": entry.kind,
-        **{f"qualifier.{name}": entry.qualifiers[name] for name in qualifier_names(sources)},
         "requirement": None if row is None else row.requirement,
         "entry_id": entry.entry_id,
     }
@@ -93,18 +90,6 @@ def set_rows(set_name: str, sources: LoadedSet) -> list[dict[str, object]]:
     return rows
 
 
-def schema(sources: LoadedSet, /) -> dict[str, type[pl.DataType]]:
-    """The table's columns for one set: the key columns, key, kind, its other qualifiers,
-    requirement, entry id."""
-    columns = [
-        *KEY_COLUMNS,
-        "key",
-        "kind",
-        *(f"qualifier.{name}" for name in qualifier_names(sources)),
-    ]
-    return dict.fromkeys((*columns, "requirement", "entry_id"), pl.String)
-
-
 def catalog_table(set_name: str | None = None) -> pl.DataFrame:
     """The whole catalog, every packaged and plugin set, or one set, as one long table.
 
@@ -113,18 +98,14 @@ def catalog_table(set_name: str | None = None) -> pl.DataFrame:
     annotation's entry, which applies to every version), ``software_version_pattern`` (null for
     an entry of every software version), ``level``, ``slot`` (``layers``, ``var``, ``obs`` or
     ``varm``), ``table`` (the ``varm`` table, else null), ``name`` (the field's name;
-    ``prefix:<prefix>`` for a field found by column-name prefix), ``key``, ``kind``, one
-    ``qualifier.<name>`` column per other qualifier, ``requirement`` and ``entry_id``. A row is
-    identified by ``set``, ``entry_id``, ``kind`` and ``software_version_pattern``.
+    ``prefix:<prefix>`` for a field found by column-name prefix), ``key``, ``requirement`` and
+    ``entry_id``. A row is identified by ``set``, ``entry_id``, ``key`` and
+    ``software_version_pattern``.
 
     Raises:
         ValueError: The set is neither packaged nor installed by a plugin.
     """
     names = list(set_descriptions()) if set_name is None else [set_name]
-    frames = [
-        pl.DataFrame(set_rows(name, load_set(name)), schema=schema(load_set(name)))
-        for name in names
-    ]
-    rows = pl.concat(frames, how="diagonal")
-    qualifiers = [name for name in rows.columns if name.startswith("qualifier.")]
-    return rows.select(*KEY_COLUMNS, "key", "kind", *qualifiers, "requirement", "entry_id")
+    return pl.DataFrame(
+        [row for name in names for row in set_rows(name, load_set(name))], schema=TABLE_SCHEMA
+    )

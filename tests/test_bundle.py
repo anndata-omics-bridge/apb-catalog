@@ -14,7 +14,7 @@ from typing import Any, cast
 import pytest
 from scripts.build_bundle import build
 
-from apb_catalog.source import TABLES, packaged_descriptions
+from apb_catalog.source import SCHEMA, catalog_tables, packaged_descriptions
 from tests.conftest import TESTS
 
 
@@ -57,13 +57,15 @@ def test_the_manifest_lists_every_file_each_bundle_holds(bundles: tuple[Path, Pa
     for folder in bundles:
         manifest = _object(folder / "manifest.json")
         assert manifest["files"] == _held(folder)
-        assert manifest["bundle_format"] == 5
+        assert manifest["bundle_format"] == 6
 
 
 def test_the_bundle_holds_only_what_a_lookup_reads(bundle: Path, test_bundle: Path) -> None:
-    """The served bundle holds the catalog tables, ``versions.csv`` among them; the
-    answers and synthetic results go to the test bundle."""
-    assert {path.split("/")[0] for path in _held(bundle)} == {"data"}
+    """The served bundle holds the catalog tables, ``versions.csv`` among them, and the
+    ``schema.sql`` describing them; the answers and synthetic results go to the test bundle."""
+    assert _held(bundle) == sorted(
+        f"data/{name}" for name in (SCHEMA, *(f"{table}.csv" for table in catalog_tables()))
+    )
     assert {path.split("/")[0] for path in _held(test_bundle)} == {"cases", "results.tar.gz"}
     assert (
         _object(bundle / "manifest.json")["version"]
@@ -75,7 +77,7 @@ def test_a_plugin_set_never_enters_the_bundle(bundle: Path, test_bundle: Path) -
     """Only the packaged sets are carried, in files and in expected answers."""
     packaged = list(packaged_descriptions())
     assert _object(bundle / "manifest.json")["sets"] == packaged
-    for table in TABLES:
+    for table in ("sets", "keys", "key_locations", "fields"):
         text = (bundle / "data" / f"{table}.csv").read_text("utf-8")
         assert {row["set"] for row in csv.DictReader(io.StringIO(text))} <= set(packaged)
     tables = _object(test_bundle / "cases" / "tables.json")

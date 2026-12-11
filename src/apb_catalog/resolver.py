@@ -9,81 +9,43 @@ from pydantic import Field, model_validator
 
 from apb_catalog.rules import Location
 from apb_catalog.source import READS, Reference, Requirement, ReviewedRule, SourceEntry
-from apb_catalog.vocabulary import UNKNOWN, FrozenModel
+from apb_catalog.vocabulary import FrozenModel
 
 type ResolutionStatus = Literal["resolved", "missing", "ambiguous", "unknown"]
 
 
 class FieldRequest(FrozenModel):
-    """A consumer's question: one level, constrained by a kind and accepted qualifier values.
+    """A consumer's question: one key, or every key, on one level.
 
-    ``key`` names the access key asked for and ``kind`` the kind it stands for, ``None`` when the
-    request spans every key; ``qualifiers`` hold the values the key fixes, plus any further
-    qualifiers the caller asked for. Qualifiers left out accept any value. A request for a key
-    answers with that key's entries; an entry of another key only keeps it undecided. An entry whose
-    reviewer could not establish a qualifier is undecided unless the request accepts ``unknown``
-    there. A ``var`` request also reads feature-aligned ``varm`` tables.
+    ``key`` names the access key asked for, ``None`` when the request spans every key; a request
+    for a key answers with that key's entries. A ``var`` request also reads feature-aligned
+    ``varm`` tables.
     """
 
     level: str
     location: Location | None = None
     key: str | None = None
-    kind: str | None = None
-    qualifiers: dict[str, tuple[str, ...]] = Field(default_factory=dict)
 
     def wanted(self) -> str:
-        """The key asked for, its kind and the qualifiers the request accepts, for messages."""
-        kind = () if self.kind is None else (f"kind={self.kind}",)
-        accepted = ", ".join(
-            (*kind, *(f"{name}={'|'.join(values)}" for name, values in self.qualifiers.items()))
-        )
-        return accepted if self.key is None else f"{self.key} ({accepted})"
+        """The key asked for, for messages."""
+        return "every key" if self.key is None else self.key
 
     def selects(self, entry: SourceEntry, /) -> bool:
         """Whether an entry answers at this level's location."""
         return self.location is None or entry.reference.location in READS[self.location]
 
     def admits(self, entry: SourceEntry) -> bool:
-        """Whether an entry answers this request apart from qualifiers it leaves unknown: an
-        entry of the key asked for, or of another key when it leaves unknown what the request
-        asks."""
-        return (
-            self.selects(entry)
-            and not self.mismatched(entry)
-            and (self.key is None or entry.key == self.key or bool(self.undecided(entry)))
-        )
-
-    def mismatched(self, entry: SourceEntry, /) -> tuple[str, ...]:
-        """Return what the request asks that an entry's kind or known values contradict."""
-        kind = self.kind is not None and entry.kind != self.kind
-        return (
-            *(("kind",) if kind else ()),
-            *(
-                name
-                for name, accepted in self.qualifiers.items()
-                if entry.qualifiers[name] != UNKNOWN and entry.qualifiers[name] not in accepted
-            ),
-        )
-
-    def undecided(self, entry: SourceEntry, /) -> tuple[str, ...]:
-        """Return what the request asks that an entry leaves unknown: its qualifiers with the value
-        ``unknown``. A kind is always known."""
-        return tuple(
-            name
-            for name, accepted in self.qualifiers.items()
-            if entry.qualifiers[name] == UNKNOWN and UNKNOWN not in accepted
-        )
+        """Whether an entry answers this request: an entry of the key asked for at its
+        location."""
+        return self.selects(entry) and (self.key is None or entry.key == self.key)
 
 
 class Candidate(FrozenModel):
-    """One entry compatible with a request, and the requested qualifiers it leaves unknown."""
+    """One entry that answers a request."""
 
     entry_id: str
     reference: Reference
     key: str
-    kind: str
-    qualifiers: dict[str, str]
-    undecided: tuple[str, ...] = ()
 
 
 class Resolution(FrozenModel):
@@ -173,41 +135,20 @@ class PendingEntry:
     reason: str
 
 
+def _candidate(entry: SourceEntry) -> Candidate:
+    return Candidate(entry_id=entry.entry_id, reference=entry.reference, key=entry.key)
+
+
 def _resolve(
     entries: tuple[SourceEntry, ...],
     pending: tuple[PendingEntry, ...],
     request: FieldRequest,
     missing: str,
 ) -> Resolution:
-    """Resolve only when exactly one entry matches, none is undecided and none is pending."""
-    compatible = [
-        Candidate(
-            entry_id=entry.entry_id,
-            reference=entry.reference,
-            key=entry.key,
-            kind=entry.kind,
-            qualifiers=entry.qualifiers,
-            undecided=request.undecided(entry),
-        )
-        for entry in entries
-        if request.admits(entry)
-    ]
+    """Resolve only when exactly one entry matches and none is pending."""
+    matches = [_candidate(entry) for entry in entries if request.admits(entry)]
     waiting = [found for found in pending if request.admits(found.entry)]
-    matches = [candidate for candidate in compatible if not candidate.undecided]
-    undecided = [candidate for candidate in compatible if candidate.undecided]
-    candidates = (
-        *compatible,
-        *(
-            Candidate(
-                entry_id=found.entry.entry_id,
-                reference=found.entry.reference,
-                key=found.entry.key,
-                kind=found.entry.kind,
-                qualifiers=found.entry.qualifiers,
-            )
-            for found in waiting
-        ),
-    )
+    candidates = (*matches, *(_candidate(found.entry) for found in waiting))
     if len(matches) > 1:
         names = ", ".join(str(candidate.reference.name) for candidate in matches)
         return Resolution(
@@ -222,16 +163,6 @@ def _resolve(
             status="unknown",
             candidates=candidates,
             reasons=tuple(dict.fromkeys(found.reason for found in waiting)),
-        )
-    if undecided:
-        return Resolution(
-            request=request,
-            status="unknown",
-            candidates=candidates,
-            reasons=tuple(
-                f"{candidate.reference.name} leaves {', '.join(candidate.undecided)} unknown"
-                for candidate in undecided
-            ),
         )
     if matches:
         return Resolution(
@@ -266,7 +197,7 @@ class ReviewedLevel:
         )
 
     def resolve(self, request: FieldRequest, /) -> Resolution:
-        """Resolve only when exactly one entry matches, none is undecided and none is pending."""
+        """Resolve only when exactly one entry matches and none is pending."""
         variant = self.rule.variant
         missing = (
             f"no reviewed {self.rule.vendor.software_name} {variant.software_version_pattern} "
@@ -294,7 +225,7 @@ class ProducedLevel:
         )
 
     def resolve(self, request: FieldRequest, /) -> Resolution:
-        """Resolve only when exactly one entry matches, none is undecided and none is pending."""
+        """Resolve only when exactly one entry matches and none is pending."""
         return _resolve(self.entries, self.pending, request, f"no entry on {self.level} matches")
 
 

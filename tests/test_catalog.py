@@ -141,8 +141,6 @@ def test_quantification_confidence_is_found_only_when_asked_for() -> None:
     column = var.get("quantification_q_value")
     assert column is not None
     assert column.to_list() == [0.001, 0.002]
-    with pytest.raises(ValueError, match="q_value fixes stage"):
-        var.get("q_value", stage="quantification")
 
 
 def test_a_prefix_tells_a_key_from_the_vendor_column_of_its_name() -> None:
@@ -178,16 +176,14 @@ def test_a_plain_key_reads_the_catalog_where_it_answers_and_v_the_vendor() -> No
     assert unnamed.var.name("decoy") == "decoy", "without apb_alpha, decoy is the vendor's own"
 
 
-def test_a_prefix_of_no_composed_set_or_a_qualified_vendor_name_is_refused() -> None:
-    """A prefix names one of the composed sets, a key of that set; ``v:`` takes no qualifiers."""
+def test_a_prefix_of_no_composed_set_is_refused() -> None:
+    """A prefix names one of the composed sets, a key of that set."""
     parsed = _result("sage/rules.json", ["Intensity"], {"q_value": [0.001, 0.002]})
     var = DataCatalog(parsed, "confidence_alpha").levels["peptidoform_ion"].var
     with pytest.raises(ValueError, match=r"unknown prefix 'a'.*\['c', 'v'\]"):
         var.get("a:intensity")
     with pytest.raises(ValueError, match="unknown key 'intensity'"):
         var.get("c:intensity")
-    with pytest.raises(ValueError, match="takes no qualifiers"):
-        var.get("v:q_value", stage="run")
 
 
 DIANN_ION = {
@@ -199,14 +195,13 @@ DIANN_ION = {
 
 
 def test_a_plugin_set_answers_like_a_packaged_one(toy_set: str) -> None:
-    """An installed set's vendor and APB2 fields are found by their kinds."""
+    """An installed set's vendor and APB2 fields are found by their keys."""
     parsed = _result("diann/v2/rules.json", ["Ms1_Normalised", "Q_Value"], DIANN_ION)
     catalog = DataCatalog(parsed, toy_set)
     var = catalog.levels["peptidoform_ion"].var
     assert {"charge", "decoy", "group", "peptidoform"} <= var.keys()
-    assert var.name("charge", origin="vendor") == "Precursor_Charge"
-    assert var.name("peptidoform", origin="apb2") == "ProForma_peptidoform"
-    assert var.get("peptidoform", origin="vendor") is None
+    assert var.name("charge") == "Precursor_Charge"
+    assert var.name("peptidoform") == "ProForma_peptidoform"
     group = catalog.levels["peptidoform_ion"].var.get("group")
     assert group is not None
     assert group.to_list() == ["P1", "P1;P2"]
@@ -237,12 +232,13 @@ def test_a_producer_field_reads_its_varm_table(toy_set: str) -> None:
     assert flag is not None
     assert flag.to_list() == [True, False]
     fields = catalog.fields().filter(pl.col("present"))
-    tables = fields.filter(pl.col("kind") == "contaminant").get_column("table")
+    tables = fields.filter(pl.col("key") == "contaminant").get_column("table")
     assert tables.to_list() == ["fasta_validation"]
 
 
-def test_origin_chooses_between_the_vendor_and_a_producer(toy_set: str) -> None:
-    """FragPipe marks its own contaminants and apb-fasta marks the FASTA's: both answer."""
+def test_the_vendor_and_a_producer_both_answer(toy_set: str) -> None:
+    """FragPipe marks its own contaminants and apb-fasta marks the FASTA's: both answer, so one
+    name is ambiguous and a list of names reads both."""
     parsed = _result(
         "fragpipe/rules.json",
         ["Intensity"],
@@ -253,16 +249,11 @@ def test_origin_chooses_between_the_vendor_and_a_producer(toy_set: str) -> None:
     catalog = DataCatalog(parsed, toy_set)
     with pytest.raises(UnresolvedField, match="ambiguous"):
         catalog.levels["peptidoform_ion"].var.get("contaminant")
-    vendor = catalog.levels["peptidoform_ion"].var.get("contaminant", origin="vendor")
-    fasta = catalog.levels["peptidoform_ion"].var.get("contaminant", origin="apb_fasta")
-    assert vendor is not None and vendor.to_list() == [False, True]
-    assert fasta is not None and fasta.to_list() == [True, False]
-
-
-def test_a_vendor_without_its_own_flag_offers_none(toy_set: str) -> None:
-    """DIA-NN marks no contaminants itself, so only apb-fasta can answer them."""
-    catalog = DataCatalog(_result("diann/v2/rules.json", ["Ms1_Normalised"], DIANN_ION), toy_set)
-    assert catalog.levels["peptidoform_ion"].var.get("contaminant", origin="vendor") is None
+    both = catalog.levels["peptidoform_ion"].var[["contaminant"]]
+    assert both.to_dict(as_series=False) == {
+        "apb_Contaminant": [False, True],
+        "fasta_validation/fasta_matches_contaminant": [True, False],
+    }
 
 
 def test_a_varm_lookup_survives_storage(toy_set: str, tmp_path: Path) -> None:
@@ -319,14 +310,14 @@ def test_an_absent_level_is_not_in_levels() -> None:
 
 
 def test_an_unknown_key_is_rejected() -> None:
-    """A misspelling raises through ``[...]`` and with qualifiers; ``get`` reads it as absent,
-    as ``dict.get`` does."""
+    """A misspelling raises through ``[...]`` and with a set's prefix; ``get`` reads it as
+    absent, as ``dict.get`` does."""
     layers = DataCatalog(_result(*MAXQUANT), "confidence_alpha").levels["peptidoform_ion"].layers
     with pytest.raises(KeyError, match="pepp"):
         layers["pepp"]
     assert layers.get("pepp") is None
     with pytest.raises(ValueError, match="unknown key 'pepp'"):
-        layers.get("pepp", unit="minute")
+        layers.get("c:pepp")
 
 
 def test_keys_lists_what_a_level_offers() -> None:
@@ -364,7 +355,7 @@ def test_fields_lists_what_the_result_holds() -> None:
     """One row per cataloged field of every composed set, readable without knowing the vendor."""
     catalog = DataCatalog(_result(*MAXQUANT), "confidence_alpha", "apb_alpha")
     fields = catalog.fields().filter(pl.col("present"))
-    assert fields.select("set", "slot", "name", "kind").rows() == [
+    assert fields.select("set", "slot", "name", "key").rows() == [
         ("confidence_alpha", "layers", "PEP", "pep"),
         ("apb_alpha", "var", "ProForma_ion", "peptidoform_ion"),
     ]
@@ -492,12 +483,12 @@ def test_a_stored_snapshot_is_readable_as_plain_json(tmp_path: Path) -> None:
         "prefix": None,
     }
     entry = next(entry for entry in stored["entries"] if entry["reference"] == answer["reference"])
-    assert (entry["kind"], entry["qualifiers"]) == ("pep", {"stage": "identification"})
+    assert entry["key"] == "pep"
 
 
 def test_every_packaged_set_states_its_purpose_and_users() -> None:
     """Each set with entries has a description, and each description entries."""
-    text = resources.files("apb_catalog").joinpath("data", "catalog.csv").read_text("utf-8")
+    text = resources.files("apb_catalog").joinpath("data", "fields.csv").read_text("utf-8")
     described = {row["set"] for row in csv.DictReader(io.StringIO(text))}
     descriptions = packaged_descriptions()
     assert set(descriptions) == described
@@ -512,7 +503,7 @@ def test_snapshot_embeds_the_set_description() -> None:
 
 
 def test_proteobench_entrapment_offers_each_precursor_q_value_by_key_and_location() -> None:
-    """Entrapment ranks by run, library or experiment-wide q-values; each is one kind.
+    """Entrapment ranks by run, library or experiment-wide q-values; each is one key.
 
     The run's q-value is a layer; the library's and the experiment-wide one are one value per
     precursor, so DIA-NN's rule stores them in var.
@@ -550,38 +541,26 @@ def test_abundance_finds_the_un_normalized_layer_where_one_exists() -> None:
 
 
 def test_an_undocumented_normalization_has_its_own_key() -> None:
-    """A layer nobody documented the normalization of is not offered as an un-normalized one:
-    asking for that is unknown, and its own key finds it."""
+    """A layer nobody documented the normalization of is not offered as an un-normalized one;
+    its own key finds it."""
     catalog = DataCatalog(_result("pb_custom/rules.json", ["Intensity"]), "abundance_alpha")
     layers = catalog.levels["peptidoform_ion"].layers
     assert layers.keys() == {"intensity_norm_unknown"}
-    with pytest.raises(UnresolvedField, match="leaves normalization unknown"):
-        layers.get("intensity")
+    assert layers.get("intensity") is None
     assert layers.name("intensity_norm_unknown") == "Intensity"
 
 
-def test_a_qualifier_picks_one_of_the_fields_a_key_names() -> None:
-    """DIA-NN 1.8's protein groups have two normalized intensities; the key alone is ambiguous,
-    and aggregation tells them apart."""
+def test_a_key_naming_two_fields_is_ambiguous() -> None:
+    """DIA-NN 1.8's protein groups have two normalized intensities, PG_Normalised and
+    PG_MaxLFQ; one key names both, so the catalog will not pick one."""
     rule = ("diann/v1_8/rules.json", ["PG_Normalised", "PG_MaxLFQ"])
     layers = (
         DataCatalog(_result(*rule, level="protein"), "abundance_alpha").levels["protein"].layers
     )
-    with pytest.raises(UnresolvedField, match="ambiguous"):
+    with pytest.raises(
+        UnresolvedField, match="ambiguous: 2 entries match: PG_Normalised, PG_MaxLFQ"
+    ):
         layers.get("intensity_norm_settings")
-    assert layers.name("intensity_norm_settings", aggregation="maxlfq") == "PG_MaxLFQ"
-    assert layers.name("intensity_norm_settings", aggregation="top_n") == "PG_Normalised"
-
-
-def test_a_key_fixes_its_kind_and_qualifiers() -> None:
-    """The key names the normalization, so a qualifier keyword may not restate or contradict it."""
-    catalog = DataCatalog(
-        _result("diann/v1_8/rules.json", ["Precursor_Quantity"]), "abundance_alpha"
-    )
-    with pytest.raises(ValueError, match="intensity fixes normalization"):
-        catalog.levels["peptidoform_ion"].layers.get("intensity", normalization="none")
-    with pytest.raises(ValueError, match="fixes kind"):
-        catalog.levels["peptidoform_ion"].layers.get("intensity_norm_settings", kind="intensity")
 
 
 def test_each_level_counts_the_requests_its_snapshot_answered() -> None:

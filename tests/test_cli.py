@@ -57,11 +57,11 @@ def test_a_set_without_requirements_never_fails(capsys: pytest.CaptureFixture[st
 def test_software_shows_every_field_and_its_column(
     toy_set: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The vendor's own fields, their qualifiers, the app that writes one and what to run."""
+    """The vendor's own fields, the app that writes one and what to run."""
     _run("check", toy_set, "fragpipe")
     output = _words(capsys.readouterr().out)
-    assert "charge origin=vendor required Charge" in output
-    assert "decoy origin=vendor optional apb_Decoy" in output
+    assert "charge required Charge" in output
+    assert "decoy optional apb_Decoy" in output
     assert "group required missing" in output
     assert "apb-fasta; run `apb-fasta verify-peptides`" in output
     assert "DIA-NN" not in output
@@ -131,8 +131,8 @@ def test_check_of_one_software_as_markdown_writes_its_fields(toy_set: str, tmp_p
     assert _run("check", toy_set, "fragpipe", "--format", "md", "--output", str(page)) == 1
     text = page.read_text(encoding="utf-8")
     assert "## FAIL FragPipe 22\u201323 peptidoform_ion" in text
-    assert "| `charge` | origin=vendor | required | `Charge` |" in text
-    assert "| `group` |  | required | missing |" in text
+    assert "| `charge` | required | `Charge` |" in text
+    assert "| `group` | required | missing |" in text
 
 
 def test_the_long_table_names_who_supplies_each_field(
@@ -183,33 +183,25 @@ def test_with_an_unknown_app_is_refused(toy_set: str, capsys: pytest.CaptureFixt
     assert "apps: apb-fasta" in capsys.readouterr().err
 
 
-MEANING = ["software", "version", "level", "slot", "table", "name", "key", "kind"]
+MEANING = ["software", "version", "level", "slot", "table", "name", "key", "producer"]
 
 
 def test_meaning_prints_the_field_of_every_meaning_per_rule_level(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """One row per rule level and field, with its key, kind and the set's qualifiers as columns."""
+    """One row per rule level and field, with its key and the app that writes it."""
     assert _run("meaning", "abundance_alpha") == 0
     lines = capsys.readouterr().out.splitlines()
-    qualifiers = ["qualifier.normalization", "qualifier.aggregation", "qualifier.ms_level"]
-    assert lines[0].split() == [*MEANING, *qualifiers, "producer"]
-    row = ["DIA-NN", "2.x", "peptidoform_ion", "layers", "Precursor_Normalised"]
-    expected = [*row, "intensity_norm_settings", "intensity", "run_setting", "none", "ms2"]
-    assert expected in [line.split() for line in lines]
+    assert lines[0].split() == MEANING
+    expected = ["DIA-NN", "2.x", "peptidoform_ion", "layers", "Precursor_Normalised"]
+    assert [*expected, "intensity_norm_settings"] in [line.split() for line in lines]
 
 
 def test_meaning_writes_the_same_rows_as_csv(capsys: pytest.CaptureFixture[str]) -> None:
     """CSV has the text table's columns and one row per field of the rule check."""
     assert _run("meaning", "abundance_alpha", "--format", "csv") == 0
     table = pl.read_csv(io.StringIO(capsys.readouterr().out))
-    assert table.columns == [
-        *MEANING,
-        "qualifier.normalization",
-        "qualifier.aggregation",
-        "qualifier.ms_level",
-        "producer",
-    ]
+    assert table.columns == MEANING
     assert table.height == rule_coverage("abundance_alpha").height
 
 
@@ -230,10 +222,10 @@ def test_a_level_without_an_entry_names_none(capsys: pytest.CaptureFixture[str])
 
 
 def test_meaning_names_who_writes_a_field(toy_set: str, capsys: pytest.CaptureFixture[str]) -> None:
-    """A field another package writes names its producer; the toy set's origin is a qualifier."""
+    """A field another package writes names its producer."""
     _run("meaning", toy_set, "--format", "csv")
     table = pl.read_csv(io.StringIO(capsys.readouterr().out))
-    assert table.columns[-2:] == ["qualifier.origin", "producer"]
+    assert table.columns[-1] == "producer"
     found = table.filter(pl.col("name") == "fasta_matches_contaminant")
     assert set(found.get_column("table")) == {"fasta_validation"}
     assert set(found.get_column("producer")) == {"apb-fasta"}

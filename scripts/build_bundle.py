@@ -5,7 +5,7 @@ with its ``.tar.gz``. The release workflow attaches both archives to the GitHub 
 both folders into apbCatalogR.
 
 The bundle is what a reader looks fields up with: the packaged catalog tables, CSV files
-described by their ``datapackage.json``, ``versions.csv`` among them. The test bundle holds
+described by the ``schema.sql`` beside them, ``versions.csv`` among them. The test bundle holds
 synthetic Parquet results built from APB2's effective rule declarations (packed in
 ``results.tar.gz``) and the answers this package gives on them.
 Only packaged sets enter; an installed plugin set never does.
@@ -48,16 +48,17 @@ from apb_catalog.levels import Level, LevelNames, Slot
 from apb_catalog.resolver import UnresolvedField
 from apb_catalog.rules import ANY, Location
 from apb_catalog.source import (
-    TABLES,
+    SCHEMA,
     LoadedSet,
+    catalog_tables,
     packaged_descriptions,
     packaged_set,
 )
-from apb_catalog.table import KEY_COLUMNS, schema, set_rows
+from apb_catalog.table import TABLE_SCHEMA, set_rows
 
 NAME = "apb-catalog-bundle"
 TEST_NAME = "apb-catalog-test-bundle"
-BUNDLE_FORMAT = 5
+BUNDLE_FORMAT = 6
 """Raised when a reader of the previous format could not read the bundle."""
 
 
@@ -85,7 +86,7 @@ SAMPLE_VERSIONS: dict[str, str] = {
 """One software version each rule's version pattern admits, to construct a ``Catalog`` with."""
 
 type Declaration = dict[str, JsonValue]
-type Request = tuple[str, Location, str, dict[str, str]]
+type Request = tuple[str, Location, str]
 
 
 def main(argv: list[str]) -> int:
@@ -159,12 +160,12 @@ def _write_json(path: Path, value: object) -> None:
 
 
 def _write_tables(folder: Path, names: list[str]) -> None:
-    """The packaged catalog tables and their ``datapackage.json``, after loading each set
-    checks them."""
+    """The packaged catalog tables and the ``schema.sql`` describing them, after loading each
+    set checks them."""
     for name in names:
         packaged_set(name)
     data = resources.files("apb_catalog").joinpath("data")
-    for name in ("datapackage.json", "versions.csv", *(f"{table}.csv" for table in TABLES)):
+    for name in (SCHEMA, *(f"{table}.csv" for table in catalog_tables())):
         _copy(data.joinpath(name), folder / name)
 
 
@@ -430,15 +431,10 @@ def _keys(answer: Callable[[], tuple[str, ...]]) -> dict[str, JsonValue]:
 def requests(sources: LoadedSet, level: str) -> list[Request]:
     """Every request a set's entries and requirement rows on one level ask, without repeats.
 
-    Each entry asks for its key once with the qualifiers its key leaves open and once alone; each
-    request is asked again with the set's prefix, as ``c:q_value``.
+    Each entry asks for its key; each request is asked again with the set's prefix, as
+    ``c:q_value``.
     """
-    found: dict[str, Request] = {}
-
-    def add(location: Location, key: str, qualifiers: dict[str, str]) -> None:
-        seen = json.dumps([location, key, qualifiers], sort_keys=True)
-        found.setdefault(seen, (level, location, key, qualifiers))
-
+    found: dict[Request, None] = {}
     for source in sources.sources():
         for entry in source.entries:
             if entry.reference.level not in (level, ANY):
@@ -446,22 +442,13 @@ def requests(sources: LoadedSet, level: str) -> list[Request]:
             location: Location = (
                 "var" if entry.reference.location == "varm" else entry.reference.location
             )
-            fixed = sources.key(entry.key).fixed
-            add(
-                location,
-                entry.key,
-                {name: value for name, value in entry.qualifiers.items() if name not in fixed},
-            )
-            add(location, entry.key, {})
+            found.setdefault((level, location, entry.key))
     for row in sources.requirements:
         if row.level == level:
-            add(row.location, row.key, {})
-    plain = list(found.values())
+            found.setdefault((level, row.location, row.key))
+    plain = list(found)
     prefix = sources.vocabulary.prefix
-    return [
-        *plain,
-        *((at, location, f"{prefix}:{key}", qualifiers) for at, location, key, qualifiers in plain),
-    ]
+    return [*plain, *((at, location, f"{prefix}:{key}") for at, location, key in plain)]
 
 
 def vendor_requests(sources: LoadedSet, level: str) -> list[Request]:
@@ -475,21 +462,13 @@ def vendor_requests(sources: LoadedSet, level: str) -> list[Request]:
             if reference.name is None:
                 continue
             location: Location = reference.location
-            found.setdefault(
-                (location, reference.name), (level, location, f"v:{reference.name}", {})
-            )
+            found.setdefault((location, reference.name), (level, location, f"v:{reference.name}"))
     return list(found.values())
 
 
 def _request_case(request: Request, outcome: dict[str, JsonValue]) -> JsonValue:
-    level, location, key, qualifiers = request
-    return {
-        "level": level,
-        "location": location,
-        "key": key,
-        "qualifiers": cast(dict[str, JsonValue], qualifiers),
-        "outcome": outcome,
-    }
+    level, location, key = request
+    return {"level": level, "location": location, "key": key, "outcome": outcome}
 
 
 def _records(frame: pl.DataFrame) -> list[JsonValue]:
@@ -547,11 +526,11 @@ def _slot(level: Level | LevelNames, location: Location) -> Slot[object]:
 
 def _named(levels: Mapping[str, Level | LevelNames], request: Request) -> Callable[[], str | None]:
     """The name of the field one request reads through a level's slot, ``None`` for none."""
-    level, location, key, qualifiers = request
+    level, location, key = request
 
     def answer() -> str | None:
         try:
-            return _slot(levels[level], location).name(key, **qualifiers)
+            return _slot(levels[level], location).name(key)
         except KeyError:
             return None
 
@@ -599,7 +578,7 @@ def data_catalog_cases(
                     ]
                 else:
                     asked = [
-                        (row.level, row.location, row.key, {})
+                        (row.level, row.location, row.key)
                         for row in sources.requirements
                         if row.level in parsed.levels
                     ]
@@ -637,18 +616,14 @@ def table_cases(sets: Mapping[str, LoadedSet]) -> dict[str, JsonValue]:
         schema=SETS_SCHEMA,
     )
     tables = {
-        name: pl.DataFrame(set_rows(name, sources), schema=schema(sources))
+        name: pl.DataFrame(set_rows(name, sources), schema=TABLE_SCHEMA)
         for name, sources in sets.items()
     }
-    combined = pl.concat(list(tables.values()), how="diagonal")
-    qualifiers = [column for column in combined.columns if column.startswith("qualifier.")]
     return {
         "sets": _records(overview),
         "rule_coverage": {name: _records(coverage_of(sources)) for name, sources in sets.items()},
         "catalog_table": {
-            "all": _records(
-                combined.select(*KEY_COLUMNS, "key", "kind", *qualifiers, "requirement", "entry_id")
-            ),
+            "all": _records(pl.concat(list(tables.values()))),
             **{name: _records(table) for name, table in tables.items()},
         },
     }

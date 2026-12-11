@@ -54,8 +54,6 @@ The arguments after the result name the sets; only the sets named answer, and [S
 | `var[[key, ...]]` | several columns, a Polars `DataFrame` | feature |
 | `layers.name(key)`, `var.name(key)`, `obs.name(key)` | the field's name | |
 
-`get` and `name` take the qualifiers a key leaves open, as `ion.layers.get("retention_time", unit="minute")` with the `chromatography_alpha` set; `[...]` takes none.
-
 DIA-NN's library q-value is one value per precursor, so it is in `var`, not `layers`. Every layer has the runs and features of `X`, in the same order, so it can become weights directly:
 
 ```python
@@ -153,24 +151,24 @@ A prefix answers only when its set is named: on `DataCatalog(diann, "confidence_
 from apb_catalog.api import DataCatalog
 
 confidence = DataCatalog(diann, "confidence_alpha")
-confidence.fields().select("level", "slot", "name", "key", "qualifier.stage", "present")
+confidence.fields().select("level", "slot", "name", "key", "present")
 ```
 
 ```text
-shape: (7, 6)
-┌─────────────────┬────────┬───────────────────┬─────────────────┬─────────────────┬─────────┐
-│ level           ┆ slot   ┆ name              ┆ key             ┆ qualifier.stage ┆ present │
-│ ---             ┆ ---    ┆ ---               ┆ ---             ┆ ---             ┆ ---     │
-│ str             ┆ str    ┆ str               ┆ str             ┆ str             ┆ bool    │
-╞═════════════════╪════════╪═══════════════════╪═════════════════╪═════════════════╪═════════╡
-│ peptidoform_ion ┆ layers ┆ Q_Value           ┆ q_value         ┆ identification  ┆ true    │
-│ peptidoform_ion ┆ layers ┆ PEP               ┆ pep             ┆ identification  ┆ true    │
-│ peptidoform_ion ┆ var    ┆ Global_Q_Value    ┆ q_value         ┆ identification  ┆ true    │
-│ peptidoform_ion ┆ var    ┆ Lib_Q_Value       ┆ library_q_value ┆ identification  ┆ true    │
-│ protein         ┆ layers ┆ PG_Q_Value        ┆ q_value         ┆ identification  ┆ true    │
-│ protein         ┆ var    ┆ Lib_PG_Q_Value    ┆ library_q_value ┆ identification  ┆ true    │
-│ protein         ┆ var    ┆ Global_PG_Q_Value ┆ q_value         ┆ identification  ┆ true    │
-└─────────────────┴────────┴───────────────────┴─────────────────┴─────────────────┴─────────┘
+shape: (7, 5)
+┌─────────────────┬────────┬───────────────────┬─────────────────┬─────────┐
+│ level           ┆ slot   ┆ name              ┆ key             ┆ present │
+│ ---             ┆ ---    ┆ ---               ┆ ---             ┆ ---     │
+│ str             ┆ str    ┆ str               ┆ str             ┆ bool    │
+╞═════════════════╪════════╪═══════════════════╪═════════════════╪═════════╡
+│ peptidoform_ion ┆ layers ┆ Q_Value           ┆ q_value         ┆ true    │
+│ peptidoform_ion ┆ layers ┆ PEP               ┆ pep             ┆ true    │
+│ peptidoform_ion ┆ var    ┆ Global_Q_Value    ┆ q_value         ┆ true    │
+│ peptidoform_ion ┆ var    ┆ Lib_Q_Value       ┆ library_q_value ┆ true    │
+│ protein         ┆ layers ┆ PG_Q_Value        ┆ q_value         ┆ true    │
+│ protein         ┆ var    ┆ Lib_PG_Q_Value    ┆ library_q_value ┆ true    │
+│ protein         ┆ var    ┆ Global_PG_Q_Value ┆ q_value         ┆ true    │
+└─────────────────┴────────┴───────────────────┴─────────────────┴─────────┘
 ```
 
 `q_value` in `layers` is the q-value of each run; in `var`, the one across the whole experiment. Or ask one level which keys it offers in one slot:
@@ -227,41 +225,28 @@ shape: (8, 4)
 - Once the catalog is open, a lookup does not enforce: `get` returns `None` for an absent field
 - Which software versions meet a set's requirements, without a result: [Names without data](names.md#requirements-per-software-version)
 
-## Keys stand for a kind and its qualifiers
+## Each key names one meaning
 
-Each set lists its keys; a key names one meaning, a kind with the qualifier values it fixes. In the `abundance_alpha` set the key says whether the software normalizes the value across runs, as PSI-MS names raw and normalized values apart.
+Each set lists its keys, each with its definition in [Sets](sets.md). In the `abundance_alpha` set the key says whether the software normalizes the value across runs, as PSI-MS names raw and normalized values apart.
 
-| Call | Key stands for | Returns |
+| Call | The key means | Returns |
 | --- | --- | --- |
-| `layers.get("intensity")` | `intensity`, normalization `none` | DIA-NN `Precursor_Quantity`, MaxQuant `Intensity` |
-| `layers.get("intensity_norm_settings")` | `intensity`, normalization `run_setting` | DIA-NN `Precursor_Normalised`: whatever normalization the run chose, possibly none |
-| `layers.get("intensity_norm_unknown")` | `intensity`, normalization `unknown` | FragPipe, Sage `Intensity`: nobody documented whether it is normalized |
-| `var.get("quantification_q_value")` | `q_value`, stage `quantification` | Sage `Q_Value`, the q-value of its MS1 peak |
+| `layers.get("intensity")` | an intensity the software never normalizes | DIA-NN `Precursor_Quantity`, MaxQuant `Intensity` |
+| `layers.get("intensity_norm_settings")` | an intensity normalized as the run's settings chose | DIA-NN `Precursor_Normalised`: whatever normalization the run chose, possibly none |
+| `layers.get("intensity_norm_unknown")` | an intensity nobody documented the normalization of | pb_custom `Intensity` |
+| `var.get("quantification_q_value")` | the q-value of the quantified signal | Sage `Q_Value`, the q-value of its MS1 peak |
+| `layers.get("aligned_retention_time")`, `chromatography_alpha` | a retention time aligned across runs | MaxQuant `Calibrated_retention_time` |
 
-- Asking `intensity` where the normalization is unknown raises `UnresolvedField`: the layer may or may not be normalized
-- A level has at most one field per key and location. Where a tool reports several, such as AlphaPept's four MS1 sums, the catalog names one and the others stay readable by name through the result
-- `fields()` has `key` and `kind` columns and a `qualifier.<name>` column per other qualifier, so "everything normalized" is one filter on `qualifier.normalization`
-
-## Narrow with qualifiers
-
-A qualifier the key leaves open is a keyword of `get` and `name`; [Sets](sets.md) lists each set's keys and values.
-
-| Set | Call on the `peptidoform_ion` level | Returns |
-| --- | --- | --- |
-| `chromatography_alpha` | `layers.get("retention_time", unit="minute")` | DIA-NN `RT` |
-| `chromatography_alpha` | `layers.get("retention_time", unit="second")` | DIA-NN `None`: its RT is in minutes |
-| `chromatography_alpha` | `layers.get("aligned_retention_time")` | MaxQuant `Calibrated_retention_time` |
-
-- A keyword the key already fixes, such as `stage` with `q_value`, raises `ValueError`
-- `[...]` takes no keywords
+- `intensity` never answers a layer whose normalization nobody documented; `intensity_norm_unknown` does
+- A level has at most one field per key and location, but for DIA-NN 1.x's protein groups (below). Where a tool reports several, such as AlphaPept's four MS1 sums, the catalog names one and the others stay readable by name through the result
+- Values come back as the tool reports them, in its unit; the catalog converts nothing
 
 ## When there is no single answer
 
 | Call | Raises |
 | --- | --- |
-| DIA-NN 1.8 `abundance.levels["protein"].layers.get("intensity_norm_settings")` | `UnresolvedField`, ambiguous: `PG_Normalised` and `PG_MaxLFQ` both are; `aggregation="maxlfq"` picks one |
-| Spectronaut `abundance.levels["protein"].layers.get("intensity_norm_settings", aggregation="sum")` | `UnresolvedField`, unknown: `PG_Quantity` leaves aggregation unknown |
-| `layers.get("intensity", normalization="none")` | `ValueError`: the key `intensity` fixes normalization |
+| DIA-NN 1.8 `abundance.levels["protein"].layers.get("intensity_norm_settings")` | `UnresolvedField`, ambiguous: `PG_Normalised` and `PG_MaxLFQ` both are |
+| `layers.get("x:intensity")` | `ValueError`: no named set has the prefix `x` |
 | `layers["intensities"]` | `KeyError`: no key or field `intensities`; `get` returns `None`, as `dict.get` |
 
 ```python
@@ -275,7 +260,7 @@ except UnresolvedField as error:
 ```
 
 ```text
-intensity_norm_settings (kind=intensity, normalization=run_setting) on protein is ambiguous: 2 entries match: PG_Normalised, PG_MaxLFQ; candidates: PG_Normalised, PG_MaxLFQ
+intensity_norm_settings on protein is ambiguous: 2 entries match: PG_Normalised, PG_MaxLFQ; candidates: PG_Normalised, PG_MaxLFQ
 ```
 
 ## Record what was looked up

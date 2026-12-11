@@ -2,7 +2,7 @@
   "$defs": {
     "Candidate": {
       "additionalProperties": false,
-      "description": "One entry compatible with a request, and the requested qualifiers it leaves unknown.",
+      "description": "One entry that answers a request.",
       "properties": {
         "entry_id": {
           "title": "Entry Id",
@@ -14,33 +14,12 @@
         "key": {
           "title": "Key",
           "type": "string"
-        },
-        "kind": {
-          "title": "Kind",
-          "type": "string"
-        },
-        "qualifiers": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "title": "Qualifiers",
-          "type": "object"
-        },
-        "undecided": {
-          "default": [],
-          "items": {
-            "type": "string"
-          },
-          "title": "Undecided",
-          "type": "array"
         }
       },
       "required": [
         "entry_id",
         "reference",
-        "key",
-        "kind",
-        "qualifiers"
+        "key"
       ],
       "title": "Candidate",
       "type": "object"
@@ -74,7 +53,7 @@
     },
     "FieldRequest": {
       "additionalProperties": false,
-      "description": "A consumer's question: one level, constrained by a kind and accepted qualifier values.\n\n``key`` names the access key asked for and ``kind`` the kind it stands for, ``None`` when the\nrequest spans every key; ``qualifiers`` hold the values the key fixes, plus any further\nqualifiers the caller asked for. Qualifiers left out accept any value. A request for a key\nanswers with that key's entries; an entry of another key only keeps it undecided. An entry whose\nreviewer could not establish a qualifier is undecided unless the request accepts ``unknown``\nthere. A ``var`` request also reads feature-aligned ``varm`` tables.",
+      "description": "A consumer's question: one key, or every key, on one level.\n\n``key`` names the access key asked for, ``None`` when the request spans every key; a request\nfor a key answers with that key's entries. A ``var`` request also reads feature-aligned\n``varm`` tables.",
       "properties": {
         "level": {
           "title": "Level",
@@ -102,28 +81,6 @@
           ],
           "default": null,
           "title": "Key"
-        },
-        "kind": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Kind"
-        },
-        "qualifiers": {
-          "additionalProperties": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "title": "Qualifiers",
-          "type": "object"
         }
       },
       "required": [
@@ -225,29 +182,6 @@
         "version"
       ],
       "title": "Producer",
-      "type": "object"
-    },
-    "Qualifier": {
-      "additionalProperties": false,
-      "description": "One dimension of a set's meanings and the meanings of its admitted values, ``unknown``\namong them once it has any.",
-      "properties": {
-        "definition": {
-          "title": "Definition",
-          "type": "string"
-        },
-        "values": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "title": "Values",
-          "type": "object"
-        }
-      },
-      "required": [
-        "definition",
-        "values"
-      ],
-      "title": "Qualifier",
       "type": "object"
     },
     "Reference": {
@@ -434,7 +368,7 @@
     },
     "SetVocabulary": {
       "additionalProperties": false,
-      "description": "What one set's entries mean: its kinds, and the qualifiers that refine a kind.\n\nAn entry has one kind and a value for every qualifier; ``unknown`` is among every qualifier's\nvalues once there are any. A set declared without kinds is being planned: it loads, with\nnothing to answer. ``prefix`` asks the set alone, as ``c:q_value``.",
+      "description": "What one set's fields are; ``prefix`` asks the set alone, as ``c:q_value``.",
       "properties": {
         "prefix": {
           "title": "Prefix",
@@ -443,39 +377,18 @@
         "definition": {
           "title": "Definition",
           "type": "string"
-        },
-        "kind_definition": {
-          "title": "Kind Definition",
-          "type": "string"
-        },
-        "kinds": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "title": "Kinds",
-          "type": "object"
-        },
-        "qualifiers": {
-          "additionalProperties": {
-            "$ref": "#/$defs/Qualifier"
-          },
-          "title": "Qualifiers",
-          "type": "object"
         }
       },
       "required": [
         "prefix",
-        "definition",
-        "kind_definition",
-        "kinds",
-        "qualifiers"
+        "definition"
       ],
       "title": "SetVocabulary",
       "type": "object"
     },
     "SourceEntry": {
       "additionalProperties": false,
-      "description": "The reviewed meaning of one retained field for the listed software version patterns.\n\n``key`` is the access key the entry names; ``kind`` is that key's kind, and ``qualifiers``\nhold the entry's value for every other qualifier of the set, the key's fixed value included.",
+      "description": "The reviewed meaning of one retained field for the listed software version patterns.\n\n``key`` is the access key the entry answers.",
       "properties": {
         "entry_id": {
           "title": "Entry Id",
@@ -495,17 +408,6 @@
           "title": "Key",
           "type": "string"
         },
-        "kind": {
-          "title": "Kind",
-          "type": "string"
-        },
-        "qualifiers": {
-          "additionalProperties": {
-            "type": "string"
-          },
-          "title": "Qualifiers",
-          "type": "object"
-        },
         "evidence": {
           "$ref": "#/$defs/Evidence"
         }
@@ -515,8 +417,6 @@
         "software_version_pattern",
         "reference",
         "key",
-        "kind",
-        "qualifiers",
         "evidence"
       ],
       "title": "SourceEntry",
@@ -583,8 +483,8 @@
       "type": "string"
     },
     "contract_version": {
-      "const": "0.10",
-      "default": "0.10",
+      "const": "0.11",
+      "default": "0.11",
       "title": "Contract Version",
       "type": "string"
     },

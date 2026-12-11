@@ -1,0 +1,6 @@
+set,key,cv_accession,definition
+toy,charge,,The precursor charge.
+toy,group,,The protein group the feature belongs to.
+toy,decoy,,Whether the feature is a decoy.
+toy,contaminant,,Whether the feature is a contaminant.
+toy,peptidoform,,The modified sequence without charge.

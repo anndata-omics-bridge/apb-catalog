@@ -11,7 +11,7 @@ apb = Catalog("DIA-NN", "2.6.0", "apb_alpha").levels["peptidoform_ion"]
 apb.var[["peptidoform_ion", "protein_assignment"]]  # ('ProForma_ion', 'Protein_Group')
 ```
 
-`get` returns the name or `None` and takes qualifiers too: `Catalog("DIA-NN", "2.6.0", "chromatography_alpha").levels["peptidoform_ion"].layers.get("retention_time", unit="minute")` is `'RT'`.
+`get` returns the name or `None`: `Catalog("DIA-NN", "2.6.0", "chromatography_alpha").levels["peptidoform_ion"].layers.get("retention_time")` is `'RT'`.
 
 | Call | Raises |
 | --- | --- |

@@ -18,9 +18,8 @@ Everything is imported from `apb_catalog.api`, except the pandas `DataCatalog`, 
 | `description` | the first set named: its `purpose` and `used_by` | same |
 | `DataCatalog.answering_sets(result)` | the sets `DataCatalog(result, name)` opens, a `list[str]`: every packaged and plugin set but one whose app has not run on the result or whose annotation it does not record; a static method, so nothing raises | — |
 
-- A key is one of the set's keys, listed per set in [Sets](sets.md): a kind with the qualifier values it fixes, such as `intensity_norm_settings` (kind `intensity`, normalization `run_setting`)
-- A slot's `get` and `name` take `**qualifiers`, a qualifier the key leaves open, such as `unit`; `kind`, or a qualifier the key fixes, raises `ValueError`
-- `resolve` takes a request naming a level, optionally a location and a key, and the accepted values of each qualifier; `apb_catalog.api` exports neither its type, `FieldRequest`, nor `Resolution`
+- A key is one of the set's keys, listed per set with its definition in [Sets](sets.md), such as `intensity_norm_settings`: an intensity carrying whatever cross-run normalization the run's settings chose
+- `resolve` takes a request naming a level, optionally a location and a key; `apb_catalog.api` exports neither its type, `FieldRequest`, nor `Resolution`
 - A level's `var` also reads feature-aligned `varm` tables, such as apb-fasta's `fasta_validation`, which `fasta_peptides_alpha` catalogs
 - A `var` or `obs` field APB2 left out because every row held one value answers that value on every row, as if the column were there: through its key, its own name and `name()`. `fields()` lists it `present` with that value as `constant`; a left-out layer stays absent, `present` false with its `constant`
 - A level answers only for its own entity: `peptidoform_ion` for precursors, `protein` for protein groups
@@ -37,8 +36,8 @@ Everything is imported from `apb_catalog.api`, except the pandas `DataCatalog`, 
 | `layers[key]` | numpy matrix, runs × features | the matrix AnnData holds | `str`, the layer's name |
 | `var[key]`, `obs[key]` | polars `Series`; `var` also reads `varm` tables | pandas `Series` | `str` |
 | `var[[key, …]]`, `obs[[key, …]]` | polars `DataFrame` of every column the keys name, in order; a `varm` column is named `table/column` | pandas `DataFrame` | `tuple[str, ...]` |
-| `get(key, **qualifiers)` on a slot | the value, or `None` where `[key]` raises `KeyError` or only a field of an app that has not run would answer; qualifiers the key leaves open narrow it, such as `unit="minute"` | same | `str` or `None` |
-| `name(key, **qualifiers)` on a slot | `str`: the name of the field `get` reads, such as `'PEP'`; a `varm` field `table/column`; `KeyError` when there is none | same | same |
+| `get(key)` on a slot | the value, or `None` where `[key]` raises `KeyError` or only a field of an app that has not run would answer | same | `str` or `None` |
+| `name(key)` on a slot | `str`: the name of the field `get` reads, such as `'PEP'`; a `varm` field `table/column`; `KeyError` when there is none | same | same |
 | `obs_names`, `var_names` | polars `Series` of strings: the key columns, joined by `\|` | AnnData's own index | — |
 | `keys()` on a slot | `set[str]`: the keys the level offers there | same | same |
 
@@ -111,14 +110,13 @@ DIA-NN has no field named `q_value`, so `v:q_value` is `None` while the key `q_v
 ion.var[["apb:peptidoform_ion", "c:library_q_value", "v:Global_Q_Value"]].columns  # ['ProForma_ion', 'Lib_Q_Value', 'Global_Q_Value']
 ```
 
-A prefix of a set not named, a key its set lacks, and qualifiers on a `v:` name raise `ValueError`, even from `get`:
+A prefix of a set not named and a key its set lacks raise `ValueError`, even from `get`:
 
 ```python
 confidence = DataCatalog(diann, "confidence_alpha").levels["peptidoform_ion"]
 for lookup in (
     lambda: confidence.layers.get("a:intensity"),
     lambda: confidence.layers.get("c:aligned_peak_end"),
-    lambda: ion.layers.name("v:Q_Value", unit="minute"),
 ):
     try:
         lookup()
@@ -129,7 +127,6 @@ for lookup in (
 ```text
 unknown prefix 'a' in 'a:intensity'; prefixes: ['c', 'v']
 unknown key 'aligned_peak_end'; keys: ['library_q_value', 'pep', 'q_value', 'quantification_q_value']
-'v:Q_Value' names the level's own field, which takes no qualifiers
 ```
 
 `Catalog` takes prefixes too; without data there are no own names, so every `v:` name raises `KeyError`:
@@ -159,12 +156,12 @@ names.layers["c:q_value"]              # 'Q_Value'
 | a field | Exactly one cataloged field matches |
 | `None` | From `get`: the level's software version was reviewed and has no such field, or the name is neither a key nor the level's own; an absent level is not in `levels` |
 | `KeyError` | From `[...]` and `name` where `get` returns `None` |
-| `UnresolvedField` | Two fields match equally, an entry leaves a requested qualifier `unknown`, the set reviews no entries for the level's software version, or, from `[...]`, an app a plugin set also names has not run, in `Catalog` or in a set with vendor entries too; names the reason and candidates. `get` reads such a field as absent |
-| `ValueError` | A misspelled set or qualifier, qualifiers with a name that is no key, a qualifier the key fixes, a prefix of no composed set or a key its set lacks, qualifiers on a `v:` name, or a version no packaged rule admits. When `DataCatalog` opens: a named set that can answer nothing on the result, such as `fasta_peptides_alpha` before `apb-fasta verify-peptides` runs, `fasta_proteins_alpha` before `apb-fasta merge-annotations` or `obs_annotation_alpha` on a result `apb2 annotate` never annotated; the message says what to run |
+| `UnresolvedField` | Two fields match equally, the set reviews no entries for the level's software version, or, from `[...]`, an app a plugin set also names has not run, in `Catalog` or in a set with vendor entries too; names the reason and candidates. `get` reads such a field as absent |
+| `ValueError` | A misspelled set, a prefix of no composed set or a key its set lacks, or a version no packaged rule admits. When `DataCatalog` opens: a named set that can answer nothing on the result, such as `fasta_peptides_alpha` before `apb-fasta verify-peptides` runs, `fasta_proteins_alpha` before `apb-fasta merge-annotations` or `obs_annotation_alpha` on a result `apb2 annotate` never annotated; the message says what to run |
 
 ## Requirements and `enforce`
 
-A set's requirement rows say how strongly a consumer needs a kind on a level. `enforce` makes them binding, like a log level, and checks them once, when the catalog opens: `DataCatalog` on the levels the result has, `Catalog` on the levels of the rule its version matches.
+A set's requirement rows say how strongly a consumer needs a key on a level. `enforce` makes them binding, like a log level, and checks them once, when the catalog opens: `DataCatalog` on the levels the result has, `Catalog` on the levels of the rule its version matches.
 
 | Opened with | `required` absent | `recommended` absent | `optional` absent |
 | --- | --- | --- | --- |
@@ -186,9 +183,9 @@ A set's requirement rows say how strongly a consumer needs a kind on a level. `e
 - Stored as JSON at `metadata["catalog"][<set>]["result"]`, beside other sets' snapshots
 - Each level's request counts sit at that level's `metadata["catalog"][<set>]["summary"]`
 - Both persist in h5ad, h5mu, Parquet and DuckDB
-- Self-contained: the set's description, vocabulary (its kinds, and its qualifiers with their values), level bindings, cataloged fields, each with its kind and qualifiers, and every answer
+- Self-contained: the set's description, vocabulary (its prefix and definition), level bindings, cataloged fields, each with its key, and every answer
 - The set's name is the snapshot's `set_name`
-- JSON Schema: `apb_catalog/data/apb-catalog-resolution-0.10.schema.json`, regenerated by `make schema`
+- JSON Schema: `apb_catalog/data/apb-catalog-resolution-0.11.schema.json`, regenerated by `make schema`
 
 ## The long table
 
@@ -202,10 +199,9 @@ A set's requirement rows say how strongly a consumer needs a kind on a level. `e
 | `software_version_pattern` | The version pattern of the software's APB2 rule the row holds for; null for an app's or annotation's entry, which holds for every version |
 | `level`, `slot`, `table` | Where the field lives: `slot` is `layers`, `var`, `obs` or `varm`; `table` only for `varm` |
 | `name` | The field's name: the layer or APB column, or `prefix:<prefix>` |
-| `key`, `kind` | The term the field answers and the kind its key fixes |
-| `qualifier.<name>` | One column per qualifier of any set |
+| `key` | The key the field answers |
 | `requirement` | `required`, `recommended` or `optional` where the set requires the field |
-| `entry_id` | The entry, `<source>/<version>/<level>/<slot>/<layer or table>/<column>`; `set`, `entry_id`, `kind` and `software_version_pattern` identify a row |
+| `entry_id` | The entry, `<source>/<version>/<level>/<slot>/<layer or table>/<column>`; `set`, `entry_id`, `key` and `software_version_pattern` identify a row |
 
 ## Rule check
 
@@ -215,7 +211,7 @@ A set's requirement rows say how strongly a consumer needs a kind on a level. `e
 | --- | --- |
 | `software`, `version`, `software_version_pattern`, `level` | The packaged rule level: a software version from `versions.csv` and a level its entries name; `version` is the label entries use |
 | `slot`, `table`, `name` | Where the field lives, as in the long table; `name` is null when nothing supplies a required field |
-| `key`, `kind`, `qualifier.<name>` | The meaning: one column per qualifier of the set, as in the long table |
+| `key` | The key the field answers, as in the long table |
 | `producer` | An app such as `apb-fasta`; null for the quantification software's fields, APB2-computed ones included |
 | `requirement` | `required`, `recommended` or `optional` where the set has requirements |
 | `needs` | What to run before a plugin set's field exists, such as `apb-fasta verify-peptides` |
@@ -232,5 +228,5 @@ A set's requirement rows say how strongly a consumer needs a kind on a level. `e
 | `apb-catalog check SET_NAME --fail-on recommended` | A level fails on a missing required or recommended field; `--fail-on optional` on any |
 | `apb-catalog check SET_NAME --format tsv [--output TABLE]` | One long table for plotting: a row per rule level and field, with `present`, `supplied_by` (quant software, apb2 or the app), `counted` and the level's `verdict` |
 | `apb-catalog check SET_NAME --with apb-fasta` | Fields that app writes after conversion count toward the verdict; without it they are listed but do not count |
-| `apb-catalog meaning SET_NAME` | One row per rule level and field: `software`, `version`, `level`, `slot`, `table`, `name`, `key`, `kind`, the `qualifier.<name>` columns and `producer`; `--software` with `--software-version` narrow it, `--format csv` |
+| `apb-catalog meaning SET_NAME` | One row per rule level and field: `software`, `version`, `level`, `slot`, `table`, `name`, `key` and `producer`; `--software` with `--software-version` narrow it, `--format csv` |
 | `apb-catalog table [SET_NAME]` | The long table as CSV; `--output PATH` |

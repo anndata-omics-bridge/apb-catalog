@@ -1,0 +1,7 @@
+set,key,location,requirement
+toy,charge,peptidoform_ion/var,required
+toy,group,peptidoform_ion/var,required
+toy,decoy,peptidoform_ion/var,optional
+toy,contaminant,peptidoform_ion/var,
+toy,contaminant,peptidoform_ion/varm,
+toy,peptidoform,peptidoform_ion/var,

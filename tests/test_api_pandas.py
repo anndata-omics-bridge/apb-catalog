@@ -156,8 +156,8 @@ KEYED_PROTEIN = {"protein": synthetic_level("diann/v1_8/rules.json", "protein")}
 
 
 def _diann_protein(tmp_path: Path) -> MuData:
-    """A synthetic DIA-NN 1.8 protein level: its two ``intensity_norm_settings`` layers differ
-    in aggregation only, and ``Protein_Group`` is both ``protein_assignment`` and
+    """A synthetic DIA-NN 1.8 protein level: ``intensity_norm_settings`` names two layers,
+    PG_Normalised and PG_MaxLFQ, and ``Protein_Group`` is both ``protein_assignment`` and
     ``fasta_accessions``."""
     return cast(MuData, _stored(ParsedLevels(levels=KEYED_PROTEIN, uns={}), tmp_path, "h5mu"))
 
@@ -169,8 +169,8 @@ def test_a_level_converts_to_its_cataloged_fields_under_their_keys(tmp_path: Pat
     keyed = api_pandas.DataCatalog(stored, *SETS, "apb_alpha").levels["protein"].as_anndata()
     assert list(keyed.layers) == [
         "intensity",
-        "intensity_norm_settings[aggregation=top_n]",
-        "intensity_norm_settings[aggregation=maxlfq]",
+        "intensity_norm_settings[field=PG_Normalised]",
+        "intensity_norm_settings[field=PG_MaxLFQ]",
         "q_value",
     ]
     assert list(keyed.var.columns) == [
@@ -184,17 +184,16 @@ def test_a_level_converts_to_its_cataloged_fields_under_their_keys(tmp_path: Pat
     assert keyed.X is None, "no set says which layer is primary"
     assert keyed.obs_names.equals(source.obs_names)
     assert keyed.var_names.equals(source.var_names)
-    maxlfq = np.asarray(keyed.layers["intensity_norm_settings[aggregation=maxlfq]"])
+    maxlfq = np.asarray(keyed.layers["intensity_norm_settings[field=PG_MaxLFQ]"])
     assert np.array_equal(maxlfq, np.asarray(source.X)), "PG_MaxLFQ is the level's primary layer"
     groups = source.var["Protein_Group"].tolist()
     assert keyed.var["protein_assignment"].tolist() == groups
     assert keyed.var["fasta_accessions"].tolist() == groups
     record = keyed.uns["catalog"]
     assert record["sets"] == [*SETS, "apb_alpha"]
-    assert record["layers"]["intensity_norm_settings[aggregation=maxlfq]"] == {
+    assert record["layers"]["intensity_norm_settings[field=PG_MaxLFQ]"] == {
         "set": "abundance_alpha",
         "key": "intensity_norm_settings",
-        "qualifiers": {"normalization": "run_setting", "aggregation": "maxlfq", "ms_level": "ms2"},
         "location": "layers",
         "name": "PG_MaxLFQ",
     }
@@ -212,8 +211,8 @@ def test_the_abundance_set_alone_converts_to_layers_only(tmp_path: Path) -> None
     protein = cast(AnnData, keyed.mod["protein"])
     assert list(protein.layers) == [
         "intensity",
-        "intensity_norm_settings[aggregation=top_n]",
-        "intensity_norm_settings[aggregation=maxlfq]",
+        "intensity_norm_settings[field=PG_Normalised]",
+        "intensity_norm_settings[field=PG_MaxLFQ]",
     ]
     assert list(protein.var.columns) == []
     assert list(protein.obs.columns) == []
@@ -267,8 +266,8 @@ def test_absent_keys_are_recorded_and_a_varm_field_becomes_a_var_column(tmp_path
 
 
 def test_sdrf_factors_one_key_names_are_told_apart_by_their_own_names(tmp_path: Path) -> None:
-    """Every SDRF factor column is ``group``; no qualifier tells them apart, so each column
-    carries its own name, and the obs columns keep the runs' names."""
+    """Every SDRF factor column is ``group``, so each column carries its own name, and the obs
+    columns keep the runs' names."""
     factors = {"factor_value_treatment": ["a", "b"], "factor_value_dose": ["1", "2"]}
     level = synthetic_level("diann/v2/rules.json", LEVEL, obs_extra=factors)
     parsed = ParsedLevels(levels={LEVEL: level}, uns={}, metadata={"sdrf": {}})

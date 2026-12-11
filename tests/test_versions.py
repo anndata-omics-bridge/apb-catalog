@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-import json
+import sqlite3
+from contextlib import closing
 from importlib import resources
 from pathlib import Path
 from typing import NoReturn
@@ -14,7 +15,7 @@ from scripts.versions import TABLE, render
 
 from apb_catalog import rules
 from apb_catalog.api import Catalog, DataCatalog, catalog_table, rule_coverage
-from apb_catalog.source import packaged_descriptions, packaged_set
+from apb_catalog.source import SCHEMA, packaged_descriptions, packaged_set
 from tests.packaged_rules import declared_rule_json
 
 SOURCE = Path(__file__).resolve().parents[1] / "src" / "apb_catalog"
@@ -25,13 +26,14 @@ def test_versions_match_apb2s_packaged_rules() -> None:
     assert render() == TABLE.read_text("utf-8"), "versions.csv is stale; run `make versions`"
 
 
-def test_the_datapackage_describes_the_versions() -> None:
-    """Other readers check the table's columns against ``datapackage.json``."""
-    text = resources.files("apb_catalog").joinpath("data", "datapackage.json").read_text("utf-8")
-    described = next(
-        resource for resource in json.loads(text)["resources"] if resource["name"] == "versions"
-    )
-    assert tuple(field["name"] for field in described["schema"]["fields"]) == rules.COLUMNS
+def test_the_schema_describes_the_versions() -> None:
+    """``schema.sql`` declares the columns ``rules`` reads ``versions.csv`` by."""
+    with closing(sqlite3.connect(":memory:")) as connection:
+        connection.executescript(
+            resources.files("apb_catalog").joinpath("data", SCHEMA).read_text("utf-8")
+        )
+        columns = tuple(row[1] for row in connection.execute("PRAGMA table_info(versions)"))
+    assert columns == rules.COLUMNS
 
 
 def test_no_module_reads_apb2s_rule_declarations() -> None:

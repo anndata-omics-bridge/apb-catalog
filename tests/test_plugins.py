@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import re
 from importlib.metadata import EntryPoint, EntryPoints
 from pathlib import Path
 
@@ -57,17 +56,17 @@ def test_a_plugin_sets_requirements_judge_its_vendors_levels(toy_set: str) -> No
     assert verdicts and all(found == ["fail"] for found in verdicts.values())
 
 
-def test_a_plugin_set_brings_its_own_vocabulary(toy_set: str) -> None:
-    """Its kinds and qualifiers are its own, under the packaged vocabulary version."""
+def test_a_plugin_set_brings_its_own_keys(toy_set: str) -> None:
+    """Its prefix and keys are its own, under the packaged format version."""
     sources = load_set(toy_set)
-    assert set(sources.vocabulary.qualifiers) == {"origin"}
-    assert set(sources.vocabulary.kinds) == {
-        "group",
+    assert sources.vocabulary.prefix == "toy"
+    assert [found.key for found in sources.keys] == [
         "charge",
+        "group",
         "decoy",
         "contaminant",
         "peptidoform",
-    }
+    ]
     assert sources.vocabulary_version == catalog_version()
 
 
@@ -90,7 +89,7 @@ def test_a_plugin_cannot_take_a_packaged_sets_name(monkeypatch: pytest.MonkeyPat
 def test_an_entry_point_names_the_package_holding_the_set() -> None:
     """The entry point's value is an importable package; its folder holds the set."""
     folders = plugin_folders(EntryPoints([EntryPoint("toy", "tests", PLUGIN_GROUP)]))
-    assert folders["toy"].joinpath("toy_set", "catalog.csv").is_file()
+    assert folders["toy"].joinpath("toy_set", "fields.csv").is_file()
 
 
 def test_two_plugins_cannot_name_one_set() -> None:
@@ -122,26 +121,19 @@ def _toy_copy(
     return name
 
 
-def _replace(folder: Path, old: str, new: str, table: str = "catalog") -> None:
-    """Rewrite one row of one table of the copied toy set."""
-    path = folder / f"{table}.csv"
-    text = path.read_text("utf-8")
-    assert text.count(old) == 1
-    path.write_text(text.replace(old, new), "utf-8")
-
-
 @pytest.mark.parametrize(
     ("name", "prefix", "message"),
     [
-        ("prefix_vendor", "v", "reserved for the vendor's own column"),
-        ("prefix_upper", "C", "does not match"),
-        ("prefix_packaged", "c", r"share the prefixes \['c'\]"),
+        ("prefix_vendor", "v", "CHECK constraint failed: prefix_not_v"),
+        ("prefix_upper", "C", "CHECK constraint failed: prefix_pattern"),
+        ("prefix_packaged", "c", "UNIQUE constraint failed: sets.prefix"),
     ],
 )
 def test_a_plugin_set_has_a_prefix_of_its_own(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, prefix: str, message: str
 ) -> None:
-    """The vendor's ``v``, a prefix out of pattern and a packaged set's prefix: all refused."""
+    """The vendor's ``v``, a prefix out of pattern and a packaged set's prefix: all refused, as
+    the plugin set loads into one database with the packaged ones."""
     folder = tmp_path / "toy_set"
     folder.mkdir()
     for found in (TESTS / "toy_set").glob("*.csv"):
@@ -152,88 +144,19 @@ def test_a_plugin_set_has_a_prefix_of_its_own(
         load_set(name)
 
 
-GROUP = "DIA-NN/*,peptidoform_ion/var,-/Protein_Group,group,group,origin,vendor"
-CHARGES = (
-    "DIA-NN/*,peptidoform_ion/var,-/Precursor_Charge,charge,charge,origin",
-    "FragPipe/*,peptidoform_ion/var,-/Charge,charge,charge,origin",
-)
-
-
-def test_a_plugin_key_fixes_a_qualifier_of_its_own_set(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A key can fix any qualifier its set declares, here the toy set's ``origin``: its term
-    states the value, and its rows mark it fixed."""
-    folder = _toy_folder(tmp_path / "toy_set", monkeypatch, "fixed_origin")
-    _replace(folder, ",group,group,,,required,", ",group,group,origin,vendor,required,", "terms")
-    _replace(folder, f"{GROUP},false,", f"{GROUP},true,")
-    assert load_set("fixed_origin").key("group").fixed == {"origin": "vendor"}
-
-
-def test_a_row_carries_the_value_its_key_fixes(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The charge term fixes origin vendor; a charge row of apb2 marked fixed is refused."""
-    folder = _toy_folder(tmp_path / "toy_set", monkeypatch, "fixed_two")
-    _replace(
-        folder, ",charge,charge,,,required,", ",charge,charge,origin,vendor,required,", "terms"
-    )
-    _replace(folder, f"{CHARGES[0]},vendor,false,", f"{CHARGES[0]},vendor,true,")
-    _replace(folder, f"{CHARGES[1]},vendor,false,", f"{CHARGES[1]},apb2,true,")
-    with pytest.raises(ValueError, match=r"\{'origin': 'apb2'\}; its key 'charge' fixes"):
-        load_set("fixed_two")
-
-
-def test_a_term_exists_before_any_row_maps_it(
+def test_a_key_location_exists_before_any_field_maps_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A term no software maps yet loads with a warning, and its requirement still counts."""
-    term = "peptidoform_ion/obs,group,group,,,recommended,,The sample group."
-    name = _toy_copy(tmp_path / "toy_set", monkeypatch, "unmapped", "terms", term)
+    """A key location no field maps yet loads with a notice, and its requirement still counts."""
+    row = "group,peptidoform_ion/obs,recommended"
+    name = _toy_copy(tmp_path / "toy_set", monkeypatch, "unmapped", "key_locations", row)
     with caplog.at_level(logging.WARNING, logger="apb_catalog.source"):
         found = load_set(name)
-    assert "('group', 'peptidoform_ion/obs')" in caplog.text
+    assert "notice_unmapped_key_locations" in caplog.text
+    assert "key=group, location=peptidoform_ion/obs" in caplog.text
     requirement = found.requirement_for("peptidoform_ion", "obs", "group")
     assert requirement is not None
     assert requirement.requirement == "recommended"
-
-
-def _second_qualifier(folder: Path, name: str, basis: str = "Synthetic test entry.") -> None:
-    """Give the copied toy set the qualifier ``stage``, and every field a second row of it;
-    the first field's second row carries ``basis``."""
-    (folder / "qualifiers.csv").write_text(
-        f"{(folder / 'qualifiers.csv').read_text('utf-8')}{name},stage,When.\n", "utf-8"
-    )
-    (folder / "qualifier_values.csv").write_text(
-        f"{(folder / 'qualifier_values.csv').read_text('utf-8')}"
-        f"{name},stage,raw,Raw.\n{name},stage,unknown,Not established.\n",
-        "utf-8",
-    )
-    header, *rows = (folder / "catalog.csv").read_text("utf-8").splitlines()
-    second = [re.sub(",origin,[^,]+,", ",stage,raw,", row) for row in rows]
-    second[0] = second[0].replace(",Synthetic test entry.,", f",{basis},")
-    lines = [line for pair in zip(rows, second, strict=True) for line in pair]
-    (folder / "catalog.csv").write_text("\n".join([header, *lines, ""]), "utf-8")
-
-
-def test_a_field_has_one_row_per_qualifier(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Every field of a set with two qualifiers has two rows, one each; they make one entry."""
-    folder = _toy_folder(tmp_path / "toy_set", monkeypatch, "two_rows")
-    _second_qualifier(folder, "two_rows")
-    found = load_set("two_rows")
-    entries = [entry for source in found.sources() for entry in source.entries]
-    assert len(entries) == len((folder / "catalog.csv").read_text("utf-8").splitlines()[1:]) // 2
-    assert {tuple(entry.qualifiers) for entry in entries} == {("origin", "stage")}
-
-
-def test_the_rows_of_a_field_share_its_basis(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A field whose second row gives another basis is refused."""
-    folder = _toy_folder(tmp_path / "toy_set", monkeypatch, "two_bases")
-    _second_qualifier(folder, "two_bases", basis="Another basis.")
-    with pytest.raises(ValueError, match="two bases or evidence URLs"):
-        load_set("two_bases")
 
 
 EXTRA = "DIA-NN/*,peptidoform_ion/var,-/Extra"
@@ -242,64 +165,97 @@ EXTRA = "DIA-NN/*,peptidoform_ion/var,-/Extra"
 @pytest.mark.parametrize(
     ("table", "row", "message"),
     [
-        ("catalog", f"{EXTRA},group,group,origin,,false,,Synthetic.,", "a qualifier and a value"),
+        ("sets", "again,Again.,Again.,tests,,,", "UNIQUE constraint failed: sets.set"),
+        ("keys", "group,,Again.", r"UNIQUE constraint failed: keys.set, keys.key"),
+        ("keys", "flavour,,", "NOT NULL constraint failed: keys.definition"),
         (
-            "catalog",
-            f"{EXTRA},group,group,origin,elsewhere,false,,Synthetic.,",
-            "not admit 'elsewhere'",
-        ),
-        ("catalog", f"{EXTRA},group,group,kind,charge,false,,Synthetic.,", "qualifies the kind"),
-        (
-            "catalog",
-            f"{EXTRA},group,charge,origin,vendor,false,,Synthetic.,",
-            "its key 'group' has 'group'",
+            "key_locations",
+            "charge,peptidoform_ion/obs,always",
+            "CHECK constraint failed: requirement_level",
         ),
         (
-            "catalog",
-            f"{EXTRA},group,group,origin,vendor,true,,Synthetic.,",
-            r"fixed 'true' for \{'origin': 'vendor'\}; its key 'group' fixes \{\}",
+            "key_locations",
+            "charge,peptidoform_ion/obsm,",
+            "CHECK constraint failed: location_pattern",
         ),
-        ("catalog", f"{EXTRA},group,group,origin,vendor,TRUE,,Synthetic.,", "fixed 'TRUE'"),
+        ("key_locations", "charm,peptidoform_ion/obs,", r"foreign key key_locations\(set, key\)"),
         (
-            "catalog",
-            "DIA-NN/*,peptidoform_ion/obs,-/Extra,group,group,origin,vendor,false,,Synthetic.,",
-            "terms.csv does not define",
+            "fields",
+            "DIA-NN/*,peptidoform_ion/obs,-/Extra,group,Synthetic.,",
+            r"foreign key fields\(set, key, location\) -> key_locations",
         ),
-        ("catalog", f"{GROUP},false,,Synthetic test entry.,", "catalog.csv repeats the keys"),
-        ("terms", "peptidoform_ion/obs,charm,charm,,,,,", "admit the kind 'charm'"),
-        ("terms", "peptidoform_ion/obs,group,charge,,,,,", "'group' has the kinds"),
-        ("terms", "peptidoform_ion/obs,group,group,origin,vendor,,,", "at different locations"),
-        ("terms", "peptidoform_ion/obs,group,group,origin,,,,", "a pair names a qualifier"),
-        ("terms", "peptidoform_ion/var,group,group,origin,vendor,,,", "a row without a pair"),
-        ("terms", "peptidoform_ion/obs,charge,charge,,,always,,", "Input should be 'required'"),
-        ("terms", "peptidoform_ion/var,group,group,,,,,", "terms.csv repeats the keys"),
-        ("qualifiers", "kind,Which synthetic field.", "qualifiers.csv declares 'kind'"),
-        ("qualifier_values", "flavour,sweet,A taste.", "defines 'sweet' of no qualifier"),
-        ("sets", "again,Again.,Again.,Again.,tests", r"sets.csv repeats the keys"),
+        (
+            "fields",
+            "DIA-NN/*,peptidoform_ion/var,-/Protein_Group,group,Again.,",
+            "UNIQUE constraint failed: fields",
+        ),
+        ("fields", f"{EXTRA},group,,", "NOT NULL constraint failed: fields.basis"),
+        ("fields", "DIA-NN/*,peptidoform_ion/var,Extra/-,group,Synthetic.,", "name_by_slot"),
+        (
+            "fields",
+            "DIA-NN/9.9,peptidoform_ion/var,-/Extra,group,Synthetic.,",
+            "check_vendor_version",
+        ),
+        (
+            "fields",
+            "apb-fasta/1.0,peptidoform_ion/varm,fasta_validation/x,contaminant,Synthetic.,",
+            "check_field_scope",
+        ),
+        ("fields", f"{EXTRA}*,group,Synthetic.,", "prefix_names_annotation_only"),
     ],
 )
-def test_a_plugin_folder_holds_one_set_its_kinds_and_its_qualifiers(
+def test_a_plugin_sets_rows_keep_the_schemas_rules(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, table: str, row: str, message: str
 ) -> None:
-    """In ``catalog.csv``: half a qualifier pair, an unadmitted value, a qualified kind, a kind
-    other than its key's, a fixed value its key does not fix, a ``fixed`` other than true or
-    false, a term ``terms.csv`` does not define there, a field with two rows of one qualifier.
-    In ``terms.csv``: an unadmitted kind, a key with two kinds or fixing different values at two
-    locations, half a pair, a pair beside a row without one, an unknown requirement, a repeated
-    term. A qualifier named ``kind``; a value of no qualifier; a second row for the set: all
-    refused."""
+    """A plugin row breaking a key, ``NOT NULL``, a named ``CHECK``, a foreign key or a check
+    view of ``schema.sql`` is refused, with the rule's name."""
     name = _toy_copy(tmp_path / "toy_set", monkeypatch, "broken", table, row)
     with pytest.raises(ValueError, match=message):
         load_set(name)
 
 
+def test_a_refused_row_names_its_file_and_line(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The error points at the CSV line, so the plugin's author can find the row."""
+    row = "charge,peptidoform_ion/obs,always"
+    name = _toy_copy(tmp_path / "toy_set", monkeypatch, "lined", "key_locations", row)
+    with pytest.raises(ValueError, match=r"key_locations\.csv:8: CHECK constraint failed"):
+        load_set(name)
+
+
+def test_a_plugin_folder_holds_its_own_set_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A row of another set, even a packaged one, is refused: a plugin adds no keys to it."""
+    folder = _toy_folder(tmp_path / "toy_set", monkeypatch, "stray")
+    keys = folder / "keys.csv"
+    keys.write_text(f"{keys.read_text('utf-8')}abundance_alpha,extra,,Extra.\n", "utf-8")
+    with pytest.raises(ValueError, match=r"describes the sets \['stray', 'abundance_alpha'\]"):
+        load_set("stray")
+
+
+def test_a_header_names_its_tables_columns(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A ``sets.csv`` with a column the table lacks is refused, naming the columns."""
+    folder = _toy_folder(tmp_path / "toy_set", monkeypatch, "headed")
+    sets_csv = folder / "sets.csv"
+    sets_csv.write_text(
+        sets_csv.read_text("utf-8").replace(",instruction\n", ",instruction,kind_definition\n"),
+        "utf-8",
+    )
+    with pytest.raises(ValueError, match=r"the header \[.*'kind_definition'\] is not the columns"):
+        load_set("headed")
+
+
 def test_a_set_declared_alone_loads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """A set with only its ``sets.csv`` row, no kinds, terms or entries, is being planned: it
-    loads, with no key and nothing to answer."""
+    """A set with only its ``sets.csv`` row, no keys or fields, is being planned: it loads, with
+    no key and nothing to answer."""
     folder = tmp_path / "planned"
     folder.mkdir()
     (folder / "sets.csv").write_text(
-        "set,prefix,definition,kind_definition,purpose,used_by\nplanned,pl,,,,\n", "utf-8"
+        "set,prefix,definition,purpose,used_by,producer,requires,instruction\n"
+        "planned,pl,Planned fields.,Planning.,tests,,,\n",
+        "utf-8",
     )
     monkeypatch.setattr("apb_catalog.source._plugin_folders", lambda: {"planned": folder})
     found = load_set("planned")

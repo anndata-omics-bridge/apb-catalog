@@ -9,7 +9,7 @@ set's q-value and never a column of that name; ``v:`` asks the level's own name 
 AnnData, ``X`` and the layers are numpy matrices; ``var`` and ``obs`` columns are polars Series,
 and a list of names, ``obs[["group"]]``, reads every column they name as a polars DataFrame.
 ``layers.get("pep")`` returns ``None`` where ``[...]`` raises, and ``layers.name("pep")`` the
-field's name; both take the qualifiers a key leaves open.
+field's name.
 
 ``Catalog("DIA-NN", "1.9.2", "abundance_alpha").levels["peptidoform_ion"].layers["intensity"]`` is
 ``'Precursor_Quantity'``: the same slots without data hold names.
@@ -36,10 +36,10 @@ type Matrix = np.ndarray[tuple[int, int], np.dtype[np.generic]]
 class Lookup:
     """How a catalog answers keys on its levels."""
 
-    field: Callable[[str, Location, str, Mapping[str, str], bool], Reference | None]
-    """The one field a key names on a level and location, narrowed by further qualifiers;
-    ``None`` when the level has none. With the last argument true, a field whose app has not
-    run is absent rather than unresolved."""
+    field: Callable[[str, Location, str, bool], Reference | None]
+    """The one field a key names on a level and location; ``None`` when the level has none.
+    With the last argument true, a field whose app has not run is absent rather than
+    unresolved."""
     fields: Callable[[str, Location, str], tuple[Reference, ...]]
     """Every field a key names on a level and location."""
     offered: Callable[[str, Location], tuple[str, ...]]
@@ -169,9 +169,8 @@ class Slot[Value]:
     """One slot of a level, read by key first and by the level's own name second.
 
     As cf_xarray's accessor: ``keys()`` and ``in`` know the catalog's keys only; the level's own
-    names are read but not listed. ``get`` and ``name`` take further qualifiers, such as
-    ``unit="minute"``, which ``[...]`` cannot. A set's prefix, ``c:q_value``, asks that set
-    alone; ``v:Score`` the level's own name alone.
+    names are read but not listed. A set's prefix, ``c:q_value``, asks that set alone;
+    ``v:Score`` the level's own name alone.
     """
 
     __slots__ = ("_level", "_location", "_lookup", "_named", "_read")
@@ -198,32 +197,30 @@ class Slot[Value]:
             UnresolvedField: The key names several fields, or one the catalog cannot decide.
             ValueError: The prefix is no composed set's, or its set has no such key.
         """
-        return self._read(self._found(name, {}))
+        return self._read(self._found(name))
 
-    def get(self, key: str, **qualifiers: str) -> Value | None:
-        """The field a key names, narrowed by further qualifiers, else the level's own field of
-        that name; ``None`` when it is neither. A field whose app has not run on the result is
-        absent, as ``adata.var.get`` finds no column; ``[...]`` names what to run.
+    def get(self, key: str) -> Value | None:
+        """The field a key names, else the level's own field of that name; ``None`` when it is
+        neither. A field whose app has not run on the result is absent, as ``adata.var.get``
+        finds no column; ``[...]`` names what to run.
 
         Raises:
             UnresolvedField: The key names several fields, or one the catalog cannot decide.
-            ValueError: Qualifiers with a name that is no key, a qualifier the key fixes, or
-                qualifiers on a ``v:`` name; a prefix of no composed set, or a key its set lacks.
+            ValueError: The prefix is no composed set's, or its set has no such key.
         """
-        reference = self._reference(key, qualifiers, absent_pending=True)
+        reference = self._reference(key, absent_pending=True)
         return None if reference is None else self._read(reference)
 
-    def name(self, key: str, **qualifiers: str) -> str:
+    def name(self, key: str) -> str:
         """The name of the field ``get`` reads: ``'PEP'``; ``table/column`` for a column of a
         ``varm`` table.
 
         Raises:
             KeyError: The name is neither a key the level answers nor one of its own names.
             UnresolvedField: The key names several fields, or one the catalog cannot decide.
-            ValueError: Qualifiers with a name that is no key, a qualifier the key fixes, or
-                qualifiers on a ``v:`` name; a prefix of no composed set, or a key its set lacks.
+            ValueError: The prefix is no composed set's, or its set has no such key.
         """
-        return field_name(self._found(key, qualifiers))
+        return field_name(self._found(key))
 
     def __contains__(self, name: object) -> bool:
         """Whether the level offers this key here; for ``v:``, whether it has this own name.
@@ -261,20 +258,16 @@ class Slot[Value]:
             raise ValueError(f"unknown prefix {prefix!r} in {name!r}; prefixes: {prefixes}")
         return found, key, False
 
-    def _reference(
-        self, name: str, qualifiers: Mapping[str, str], absent_pending: bool = False
-    ) -> Reference | None:
+    def _reference(self, name: str, absent_pending: bool = False) -> Reference | None:
         lookup, key, own = self._route(name)
-        if lookup is None and qualifiers:
-            raise ValueError(f"{name!r} names the level's own field, which takes no qualifiers")
-        if lookup is not None and (key in lookup.known or qualifiers or not own):
-            found = lookup.field(self._level, self._location, key, qualifiers, absent_pending)
+        if lookup is not None and (key in lookup.known or not own):
+            found = lookup.field(self._level, self._location, key, absent_pending)
             if found is not None or not own:
                 return found
         return self._own(key)
 
-    def _found(self, key: str, qualifiers: Mapping[str, str]) -> Reference:
-        reference = self._reference(key, qualifiers)
+    def _found(self, key: str) -> Reference:
+        reference = self._reference(key)
         if reference is None:
             raise self._missing(key)
         return reference

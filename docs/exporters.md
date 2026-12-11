@@ -42,7 +42,6 @@ if "fasta_proteins_alpha" in answering:
 # A "<quantity> <run>" column per quantity the result reports and run; a 0 is missing
 quantities = {
     "Intensity": protein.layers.get("intensity"),
-    "LFQ intensity": protein.layers.get("intensity_norm_settings", aggregation="maxlfq"),
     "iBAQ": protein.layers.get("ibaq"),
 }
 column_runs = []
@@ -75,7 +74,7 @@ with open("perseus.txt", "w", encoding="utf-8") as out:
     )
 ```
 
-- **Quantities by meaning:** `aggregation="maxlfq"` picks DIA-NN's `PG_MaxLFQ` or MaxQuant's `LFQ intensity`; a quantity the software does not report is `None` and gets no columns
+- **Quantities by meaning:** a quantity the software does not report is `None` and gets no columns
 - **`get` and `[...]`:** `get` for a field the target can do without; `[...]` raises `KeyError` for one it cannot
 - **Annotation:** `group` holds every grouping column, one per SDRF factor; `subject` the biological replicate
 

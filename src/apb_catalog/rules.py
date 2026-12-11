@@ -128,7 +128,7 @@ def rule_levels() -> tuple[RuleLevel, ...]:
     """Every level a packaged entry names for a software version: versions in ``versions.csv``'s
     order, each version's levels in the order the entries first name them; ``*`` names every
     version of its source."""
-    named_ids = (f"{row['source']}/{row['location']}/{row['name']}" for row in _rows("catalog"))
+    named_ids = (f"{row['source']}/{row['location']}/{row['name']}" for row in _rows("fields"))
     ids = [named for found in named_ids if (named := entry_id(found)).level != ANY]
     found: list[RuleLevel] = []
     for version in versions():

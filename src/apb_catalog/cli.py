@@ -86,7 +86,7 @@ def check(
     if coverage.get_column("verdict").is_not_null().any():
         coverage = coverage.filter(pl.col("verdict").is_not_null())
     coverage = coverage.with_columns(
-        _supplied_by(coverage),
+        _supplied_by(),
         (
             pl.col("name").is_not_null()
             & (pl.col("producer").is_null() | pl.col("producer").is_in(list(with_apps)))
@@ -144,15 +144,15 @@ def _print_tables(
     for ((name, version, level), rows), verdict in zip(levels, verdicts, strict=True):
         title = Text.assemble((verdict, _STYLES[verdict]), f"  {name} {version} {level}")
         table = Table(title=title, title_justify="left", box=box.SIMPLE_HEAD)
-        for header in ("Field", "Qualifiers", "Requirement", "Column", "Supplied by"):
+        for header in ("Field", "Requirement", "Column", "Supplied by"):
             table.add_column(header)
         for row in rows.iter_rows(named=True):
-            key, qualifiers, requirement, column, notes = _field_cells(row)
+            key, requirement, column, notes = _field_cells(row)
             if column is None:
                 cell = Text("missing", style=_MISSING_STYLES.get(requirement, "dim"))
             else:
                 cell = Text.assemble(column, (f"  {notes}" if notes else "", "dim"))
-            table.add_row(key, qualifiers, requirement, cell, row["supplied_by"] or "")
+            table.add_row(key, requirement, cell, row["supplied_by"] or "")
         console.print(table)
 
 
@@ -207,14 +207,14 @@ def _markdown(
         lines += [
             f"## {verdict} {name} {version} {level}",
             "",
-            "| Field | Qualifiers | Requirement | Column | Supplied by |",
-            "| --- | --- | --- | --- | --- |",
+            "| Field | Requirement | Column | Supplied by |",
+            "| --- | --- | --- | --- |",
         ]
         for row in rows.iter_rows(named=True):
-            key, qualifiers, requirement, column, notes = _field_cells(row)
+            key, requirement, column, notes = _field_cells(row)
             cell = "missing" if column is None else f"`{column}`" + (f" ({notes})" if notes else "")
             key_cell = f"`{key}`" if row["key"] else key
-            lines.append(_row([key_cell, qualifiers, requirement, cell, row["supplied_by"] or ""]))
+            lines.append(_row([key_cell, requirement, cell, row["supplied_by"] or ""]))
         lines.append("")
     return "\n".join(lines)
 
@@ -267,44 +267,31 @@ def _missing(rows: pl.DataFrame) -> list[list[str]]:
     ]
 
 
-def _supplied_by(coverage: pl.DataFrame) -> pl.Expr:
-    """Who writes each field: the app that writes it after conversion, apb2 for a column APB2
-    computes (the set's ``origin`` qualifier says so, or one of APB2's fixed columns), else the
-    quant software; null for a missing field."""
-    computed = (
-        pl.col("qualifier.origin") == "apb2"
-        if "qualifier.origin" in coverage.columns
-        else pl.col("name").is_in(sorted(FIXED_COLUMNS))
-    )
+def _supplied_by() -> pl.Expr:
+    """Who writes each field: the app that writes it after conversion, apb2 for one of the
+    columns APB2 fixes, else the quant software; null for a missing field."""
     return (
         pl.when(pl.col("name").is_null())
         .then(None)
         .when(pl.col("producer").is_not_null())
         .then(pl.col("producer"))
-        .when(computed)
+        .when(pl.col("name").is_in(sorted(FIXED_COLUMNS)))
         .then(pl.lit("apb2"))
         .otherwise(pl.lit("quant software"))
         .alias("supplied_by")
     )
 
 
-def _field_cells(row: dict[str, object]) -> tuple[str, str, str, str | None, str]:
-    """Key, qualifiers, requirement, the column answering it (None when missing) and notes."""
+def _field_cells(row: dict[str, object]) -> tuple[str, str, str | None, str]:
+    """Key, requirement, the column answering it (None when missing) and notes."""
     if row["key"] is None:
-        return "no cataloged field", "", "", "", ""
-    qualifiers = ", ".join(
-        sorted(
-            f"{name.removeprefix('qualifier.')}={value}"
-            for name, value in row.items()
-            if name.startswith("qualifier.") and value is not None
-        )
-    )
+        return "no cataloged field", "", "", ""
     requirement = str(row["requirement"] or "")
     if row["name"] is None:
-        return str(row["key"]), qualifiers, requirement, None, ""
+        return str(row["key"]), requirement, None, ""
     column = f"{row['table']}.{row['name']}" if row["table"] else str(row["name"])
     notes = "; ".join(str(note) for note in (row["producer"], row["needs"]) if note)
-    return str(row["key"]), qualifiers, requirement, column, notes
+    return str(row["key"]), requirement, column, notes
 
 
 def _row(cells: list[str]) -> str:
@@ -323,8 +310,8 @@ def meaning(
     """Print SET_NAME as one table: the field holding each cataloged meaning per rule level.
 
     One row per packaged rule level and field: software, version label, level, slot, varm table,
-    name (``none`` where the level has no field for it), key, kind, one ``qualifier.<name>``
-    column per other qualifier of the set, and the app that writes the field, if any. With
+    name (``none`` where the level has no field for it), key, and the app that writes the field,
+    if any. With
     ``--software`` and ``--software-version``, only the rule levels whose version pattern
     admits that version. With ``--format csv``, the same rows as CSV.
     """
@@ -359,8 +346,8 @@ def table(set_name: str | None = None, /, *, output: Path | None = None) -> int:
     """Write the whole catalog, or SET_NAME alone, as one long CSV table.
 
     One row per entry and software version it applies to: set, source, version, software version
-    pattern, level, slot, table, name, key, kind, one ``qualifier.<name>`` column per other
-    qualifier, requirement and entry id. Written to standard output, or to ``--output``.
+    pattern, level, slot, table, name, key, requirement and entry id. Written to standard output,
+    or to ``--output``.
     """
     try:
         rows = catalog_table(set_name)
@@ -375,9 +362,8 @@ def table(set_name: str | None = None, /, *, output: Path | None = None) -> int:
 
 
 def _meanings(coverage: pl.DataFrame) -> pl.DataFrame:
-    """Software, version, level, slot, table, name, key and kind, one column per other
-    qualifier, then the app that writes the field."""
-    qualifiers = [name for name in coverage.columns if name.startswith("qualifier.")]
+    """Software, version, level, slot, table, name and key, then the app that writes the
+    field."""
     return coverage.select(
         "software",
         "version",
@@ -386,8 +372,6 @@ def _meanings(coverage: pl.DataFrame) -> pl.DataFrame:
         "table",
         pl.col("name").fill_null("none"),
         "key",
-        "kind",
-        *qualifiers,
         "producer",
     )
 

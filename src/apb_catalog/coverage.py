@@ -22,7 +22,6 @@ from apb_catalog.source import (
     load_set,
     set_descriptions,
 )
-from apb_catalog.table import qualifier_names
 
 type Verdict = Literal["pass", "warn", "fail"]
 
@@ -35,11 +34,16 @@ COVERAGE_COLUMNS = (
     "table",
     "name",
     "key",
-    "kind",
+    "producer",
+    "requirement",
+    "needs",
+    "verdict",
 )
-"""The columns before the set's ``qualifier.<name>`` columns; ``producer``, ``requirement``,
-``needs`` and ``verdict`` follow. One row per cataloged or required field of one rule level; a
-level with neither has one row without a key."""
+"""One row per cataloged or required field of one rule level; a level with neither has one row
+without a key."""
+
+COVERAGE_SCHEMA: dict[str, type[pl.DataType]] = dict.fromkeys(COVERAGE_COLUMNS, pl.String)
+"""The coverage table's columns: see :func:`rule_coverage`."""
 
 SETS_SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
     "set": pl.String,
@@ -77,10 +81,8 @@ def rule_coverage(set_name: str) -> pl.DataFrame:
 
     Columns: ``software`` (the quantification software of the rule), ``version`` (the label),
     ``software_version_pattern``, ``level``, ``slot``, ``table`` (the ``varm`` table, else
-    null), ``name`` (the field's name, null when unsupported), ``key``, ``kind``, one
-    ``qualifier.<name>`` column per other qualifier of the set, as in
-    :func:`~apb_catalog.table.catalog_table`, ``producer`` (the app, null for the quantification
-    software's fields), ``requirement``, ``needs`` (what to run before the field exists) and
+    null), ``name`` (the field's name, null when unsupported), ``key``, ``producer`` (the app,
+    null for the quantification software's fields), ``requirement``, ``needs`` (what to run before the field exists) and
     ``verdict`` (the rule level's, null for a set without requirements).
 
     Raises:
@@ -106,20 +108,7 @@ def coverage_of(sources: LoadedSet) -> pl.DataFrame:
                 level=found.level, software_version_pattern=found.software_version_pattern
             )
             rows += _variant_rows(sources, found.software_name, variant, ())
-    return pl.DataFrame(rows, schema=coverage_schema(sources))
-
-
-def coverage_schema(sources: LoadedSet) -> dict[str, type[pl.DataType]]:
-    """The coverage table's columns for one set: see :func:`rule_coverage`."""
-    columns = (
-        *COVERAGE_COLUMNS,
-        *(f"qualifier.{name}" for name in qualifier_names(sources)),
-        "producer",
-        "requirement",
-        "needs",
-        "verdict",
-    )
-    return dict.fromkeys(columns, pl.String)
+    return pl.DataFrame(rows, schema=COVERAGE_SCHEMA)
 
 
 def _variant_rows(
@@ -149,18 +138,13 @@ def _variant_rows(
     rows = [
         {
             **base,
-            **_field(sources, entry, producer),
+            **_field(entry, producer),
             "requirement": _requirement(required, entry),
         }
         for entry, producer in found
     ]
     rows += [
-        {
-            **base,
-            **_meaning(sources, row.key),
-            "slot": row.location,
-            "requirement": row.requirement,
-        }
+        {**base, "key": row.key, "slot": row.location, "requirement": row.requirement}
         for row in missing
     ]
     if not rows:
@@ -171,17 +155,6 @@ def _variant_rows(
 def _requirement(required: list[RequirementRow], entry: SourceEntry) -> str | None:
     row = next((row for row in required if row.describes(entry)), None)
     return None if row is None else row.requirement
-
-
-def _qualifiers(sources: LoadedSet, values: dict[str, str]) -> dict[str, object]:
-    """One ``qualifier.<name>`` column per qualifier of the set, null where no value is given."""
-    return {f"qualifier.{name}": values.get(name) for name in qualifier_names(sources)}
-
-
-def _meaning(sources: LoadedSet, key: str) -> dict[str, object]:
-    """The key, kind and fixed qualifiers of a required key no entry supplies."""
-    found = sources.key(key)
-    return {"key": key, "kind": found.kind, **_qualifiers(sources, found.fixed)}
 
 
 def _position(required: list[RequirementRow], row: dict[str, object]) -> tuple[int, bool]:
@@ -197,17 +170,13 @@ def _verdict(requirements: list[str]) -> Verdict:
     return "warn" if "warn" in severities else "pass"
 
 
-def _field(
-    sources: LoadedSet, entry: SourceEntry, producer: ProducerEntries | None
-) -> dict[str, object]:
+def _field(entry: SourceEntry, producer: ProducerEntries | None) -> dict[str, object]:
     reference = entry.reference
     return {
         "slot": reference.location,
         "table": reference.table,
         "name": reference.name,
         "key": entry.key,
-        "kind": entry.kind,
-        **_qualifiers(sources, entry.qualifiers),
         "producer": None if producer is None else producer.producer,
         "needs": None if producer is None else producer.instruction,
     }

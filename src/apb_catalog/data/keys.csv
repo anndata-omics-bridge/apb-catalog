@@ -1,0 +1,68 @@
+set,key,cv_accession,definition
+abundance_alpha,intensity_norm_settings,MS:1001850;MS:1001852,"A measured signal of the level's feature, summed, integrated or at apex, or combined from lower-level features' signals, carrying whatever cross-run normalization the run's settings chose, possibly none, as DIA-NN's Normalised columns do."
+abundance_alpha,intensity,MS:1001840,"A measured signal of the level's feature, summed, integrated or at apex, or combined from lower-level features' signals; the software never normalizes it across runs."
+abundance_alpha,intensity_ms1,MS:1001844,"A signal measured on the precursor's MS1 peak, as DDA tools quantify; the software never normalizes it across runs."
+abundance_alpha,intensity_ms1_norm_settings,,"A signal measured on the precursor's MS1 peak, as DDA tools quantify, carrying whatever cross-run normalization the run's settings chose, possibly none."
+abundance_alpha,intensity_norm_unknown,,"A measured signal of the level's feature, summed, integrated or at apex, or combined from lower-level features' signals; whether the software normalizes it across runs could not be established."
+abundance_alpha,ibaq,,Intensity-based absolute quantification: summed intensity divided by the number of theoretically observable peptides.
+confidence_alpha,q_value,,The smallest false discovery rate at which this identification is accepted; lower is better. In layers per run; in var across the whole experiment.
+confidence_alpha,pep,,Posterior error probability: the probability that this single identification is wrong; lower is better.
+confidence_alpha,library_q_value,,"The q-value of the identification's spectral-library entry, built across all runs; lower is better."
+confidence_alpha,quantification_q_value,,"The smallest false discovery rate at which the signal quantified for this identification, such as its MS1 peak, is accepted as belonging to it; lower is better. In layers per run; in var across the whole experiment."
+proteobench_entrapment_alpha,q_value,,The smallest false discovery rate at which this identification is accepted; lower is better. In layers per run; in var across the whole experiment.
+proteobench_entrapment_alpha,library_q_value,,"The q-value of the identification's spectral-library entry, built across all runs; lower is better."
+proteobench_fasta_alpha,organisms,,"Sorted, ';'-joined organism mnemonics of the FASTA proteins containing the peptide, e.g. HUMAN;YEAST; they decide the feature's species."
+proteobench_fasta_alpha,contaminant_fasta,,A FASTA protein containing the peptide is a contaminant entry of the FASTA.
+proteobench_fasta_alpha,decoy,,The vendor marks the feature as a decoy; APB2 normalizes the mark to apb_Decoy. A vendor that marks no decoys has no row.
+proteobench_fasta_alpha,proteins,,The ';'-joined ids of the FASTA proteins containing the peptide.
+proteobench_vendor_alpha,organisms,,"Sorted, ';'-joined organism mnemonics of the proteins the vendor lists, found in the FASTA, e.g. HUMAN;YEAST; they decide the feature's species."
+proteobench_vendor_alpha,contaminant_fasta,,A protein the vendor lists is a contaminant entry of the FASTA.
+proteobench_vendor_alpha,contaminant_vendor,,The vendor marks the feature as a contaminant it flags or adds itself; APB2 normalizes the mark to apb_Contaminant. A vendor that marks no contaminants has no row.
+proteobench_vendor_alpha,decoy,,The vendor marks the feature as a decoy; APB2 normalizes the mark to apb_Decoy. A vendor that marks no decoys has no row.
+proteobench_vendor_alpha,proteins,,"The proteins the vendor lists for the feature, in the vendor's own column."
+apb_alpha,peptide,MS:1000888,"The plain amino-acid sequence: ProForma_peptide (PSI-MS MS:1000888, stripped peptide sequence)."
+apb_alpha,peptidoform,MS:1003169,"The sequence with its modifications in ProForma notation: ProForma_peptidoform (PSI-MS MS:1003169, proforma peptidoform sequence)."
+apb_alpha,peptidoform_unlocalized,,"The sequence with modifications whose positions the vendor does not report, as ProForma unknown-position groups: ProForma_peptidoform_unlocalized, which MaxQuant's peptidoform level writes instead of ProForma_peptidoform."
+apb_alpha,peptidoform_ion,MS:1003270,"The peptidoform with its charge: ProForma_ion (PSI-MS MS:1003270, proforma peptidoform ion notation)."
+apb_alpha,peptidoform_fragment,,"A fragment of a peptidoform ion: ProForma_ion with the fragment label, ProForma_fragment."
+apb_alpha,decoy,,Whether the vendor marks the feature as a decoy: apb_Decoy.
+apb_alpha,contaminant,,Whether the vendor marks the feature as a contaminant it flags or adds itself: apb_Contaminant.
+apb_alpha,protein_assignment,,The protein group the engine's protein inference assigned the feature to: the var column the level's rule marks with the role protein_assignment; a tool that infers no groups has none.
+apb_alpha,fasta_accessions,,The FASTA accessions the vendor lists for the feature: the var column the level's rule marks with the role fasta_accessions.
+obs_annotation_alpha,group,,"The experimental group a sample belongs to: prolfqua's group, MSstats' Condition."
+obs_annotation_alpha,subject,,"The biological subject a sample comes from; one value across groups marks a repeated subject: prolfqua's subject, MSstats' BioReplicate."
+fasta_peptides_alpha,peptide_in_fasta,,apb-fasta's peptide verification: The stripped sequence occurs in at least one FASTA protein.
+fasta_peptides_alpha,fasta_matching_protein_count,,apb-fasta's peptide verification: Distinct FASTA proteins containing the sequence.
+fasta_peptides_alpha,fasta_matching_protein_ids,,apb-fasta's peptide verification: The ';'-joined FASTA ids of the matching proteins.
+fasta_peptides_alpha,fasta_matching_organisms,,"apb-fasta's peptide verification: Sorted, ';'-joined organism mnemonics of the matching proteins, e.g. HUMAN;YEAST."
+fasta_peptides_alpha,fasta_matches_contaminant,,apb-fasta's peptide verification: A matching FASTA protein is a contaminant.
+fasta_peptides_alpha,reported_member_organisms,,"apb-fasta's peptide verification: Sorted, ';'-joined organism mnemonics of the reported members found; null when the level reports no protein group."
+fasta_peptides_alpha,reported_members_contaminant,,apb-fasta's peptide verification: A reported member found in the FASTA is a contaminant; null when the level reports no protein group.
+fasta_peptides_alpha,reported_leading_id,,"apb-fasta's peptide verification: FASTA id of the leading protein, the first member of protein_assignment."
+fasta_peptides_alpha,reported_leading_accession,,apb-fasta's peptide verification: The leading protein's accession.
+fasta_peptides_alpha,reported_leading_description,,apb-fasta's peptide verification: The leading protein's header text after the id.
+fasta_peptides_alpha,reported_leading_gene_name,,apb-fasta's peptide verification: The leading protein's gene name.
+fasta_peptides_alpha,reported_leading_protein_length,,apb-fasta's peptide verification: The leading protein's sequence length.
+fasta_peptides_alpha,reported_leading_tryptic_peptides,,"apb-fasta's peptide verification: The leading protein's tryptic peptides of 7 to 29 residues, cleaved after K or R unless P follows."
+fasta_proteins_alpha,any_member_in_fasta,,apb-fasta's protein annotation: A reported member of the protein group is found in the FASTA.
+fasta_proteins_alpha,fasta_descriptions,,"apb-fasta's protein annotation: The ';'-joined header texts after the id of the group's members found in the FASTA, distinct, in member order."
+fasta_proteins_alpha,fasta_gene_names,,"apb-fasta's protein annotation: The ';'-joined gene names of the group's members found in the FASTA, distinct, in member order."
+fasta_proteins_alpha,fasta_organism_names,,"apb-fasta's protein annotation: The ';'-joined organism names of the group's members found in the FASTA, distinct, in member order."
+chromatography_alpha,retention_time,,"Where the feature eluted in this run, measured on the run's own time axis: the apex or centre of its elution peak."
+chromatography_alpha,predicted_retention_time,,"Where the software expects the feature to elute in this run, from its library or prediction model calibrated to the run; not a measurement."
+chromatography_alpha,library_retention_time,,"The spectral library's reference retention time, the same in every run."
+chromatography_alpha,peak_fwhm,,The width of the elution peak at half its maximum height.
+chromatography_alpha,peak_start,,"Where the feature's elution peak begins, on the run's own time axis."
+chromatography_alpha,peak_end,,"Where the feature's elution peak ends, on the run's own time axis."
+chromatography_alpha,aligned_retention_time,,"The measured retention time, moved by the software's alignment onto a scale shared by all runs: a reference run's time axis or the library's iRT scale."
+chromatography_alpha,aligned_peak_start,,"Where the elution peak begins, on the aligned scale of aligned_retention_time."
+chromatography_alpha,aligned_peak_end,,"Where the elution peak ends, on the aligned scale of aligned_retention_time."
+chromatography_alpha,peak_width,,"The full width of the elution peak, from its start to its end."
+chromatography_alpha,ms2_retention_time,,"The time of the MS/MS spectrum that identified the feature, rather than the apex of its elution peak."
+chromatography_alpha,aligned_peak_fwhm,,"The width at half maximum, on the aligned scale of aligned_retention_time."
+chromatography_alpha,mean_apex_retention_time,,A mean of apex times the software reports beside its apex retention time; what it averages over is not established.
+identity_alpha,sequence,MS:1000888,"The plain amino-acid sequence, as the vendor writes it."
+identity_alpha,modified_sequence,,"The sequence with its modifications in the vendor's own notation, one string."
+identity_alpha,modifications,,"The feature's modifications as the vendor lists them, apart from the sequence."
+identity_alpha,modification_sites,,"The positions of the listed modifications, as the vendor writes them."
+identity_alpha,charge,MS:1000041,"The precursor's charge state, as the vendor reports it (PSI-MS MS:1000041, charge state)."

@@ -200,10 +200,7 @@ def test_enforce_required_warns_for_a_missing_recommended_field(
     with caplog.at_level(logging.WARNING, logger="apb_catalog"):
         catalog = DataCatalog(parsed, "abundance_alpha", enforce="required")
     assert len(caplog.records) == 1
-    assert (
-        "recommended field intensity (kind=intensity, normalization=none) on peptidoform_ion"
-        in (caplog.text)
-    )
+    assert "recommended field intensity on peptidoform_ion" in caplog.text
     assert catalog.levels["peptidoform_ion"].layers.get("intensity") is None
     attached = attach_snapshot(parsed, catalog.snapshot())
     records = cast(dict[str, Any], attached.levels["peptidoform_ion"].metadata[METADATA_KEY])
@@ -241,7 +238,7 @@ def test_enforce_lists_every_missing_required_field_when_the_catalog_opens() -> 
     ]
     lines = str(raised.value).splitlines()
     assert len(lines) == 4
-    assert lines[0].startswith("required field peptide (kind=peptide) on peptidoform_ion")
+    assert lines[0].startswith("required field peptide on peptidoform_ion is missing")
     unenforced = DataCatalog(parsed, "apb_alpha").levels["peptidoform_ion"]
     assert unenforced.var.get("peptide") is None, "without enforce, absence is None"
 
@@ -324,15 +321,11 @@ def test_a_left_out_single_valued_column_answers_its_value_on_every_row() -> Non
     "sets", [("abundance_alpha", "confidence_alpha"), ("confidence_alpha", "abundance_alpha")]
 )
 def test_fields_of_composed_sets_keep_the_long_tables_order(sets: tuple[str, ...]) -> None:
-    """Whatever order the sets come in: place and field, the term, the qualifiers, then the
-    requirement, the entry and what the result holds."""
+    """Whatever order the sets come in: place and field, the key, then the requirement, the
+    entry and what the result holds."""
     parsed = _result("diann/v2/rules.json", ["Precursor_Normalised", "Q_Value"])
     columns = DataCatalog(parsed, *sets).fields().columns
-    head = [*KEY_COLUMNS, "key", "kind"]
-    tail = ["requirement", "entry_id", "present", "constant"]
-    assert columns[: len(head)] == head
-    assert columns[-len(tail) :] == tail
-    assert all(name.startswith("qualifier.") for name in columns[len(head) : -len(tail)])
+    assert columns == [*KEY_COLUMNS, "key", "requirement", "entry_id", "present", "constant"]
 
 
 def test_the_long_tables_version_is_its_patterns_label() -> None:
@@ -355,11 +348,10 @@ def test_the_long_tables_version_is_its_patterns_label() -> None:
 
 
 def test_the_long_table_lists_every_set() -> None:
-    """One row per entry and software version, the qualifiers as columns, and no concept."""
+    """One row per entry and software version, its key, and no kind or qualifier columns."""
     table = catalog_table()
     assert table.columns[: len(KEY_COLUMNS)] == list(KEY_COLUMNS)
-    assert table.columns[-2:] == ["requirement", "entry_id"]
-    assert "concept" not in table.columns
+    assert table.columns[len(KEY_COLUMNS) :] == ["key", "requirement", "entry_id"]
     assert set(table.get_column("set")) == {
         "abundance_alpha",
         "confidence_alpha",
@@ -374,12 +366,12 @@ def test_the_long_table_lists_every_set() -> None:
         "identity_alpha",
     }
     library = table.filter(
-        (pl.col("set") == "confidence_alpha") & (pl.col("kind") == "library_q_value")
+        (pl.col("set") == "confidence_alpha") & (pl.col("key") == "library_q_value")
     )
     assert {"Lib_Q_Value", "EG_LibraryQvalue"} <= set(library.get_column("name"))
     duplicated = (
-        table.group_by("set", "entry_id", "kind", "software_version_pattern")
+        table.group_by("set", "entry_id", "key", "software_version_pattern")
         .len()
         .filter(pl.col("len") > 1)
     )
-    assert duplicated.is_empty(), "set, entry id, kind and software version pattern identify a row"
+    assert duplicated.is_empty(), "set, entry id, key and software version pattern identify a row"

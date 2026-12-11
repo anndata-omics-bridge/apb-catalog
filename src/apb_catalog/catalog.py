@@ -42,7 +42,7 @@ from apb_catalog.source import (
     set_descriptions,
 )
 from apb_catalog.source import Reference as SourceReference
-from apb_catalog.table import KEY_COLUMNS, entry_row
+from apb_catalog.table import TABLE_COLUMNS, entry_row
 
 METADATA_KEY = "catalog"
 _LOG = logging.getLogger("apb_catalog")
@@ -143,31 +143,17 @@ class _Lookups:
         self.views = views
         self.resolutions: list[Resolution] = []
 
-    def request(
-        self, level: str, location: Location, key: str | None, qualifiers: Mapping[str, str]
-    ) -> FieldRequest:
-        """The request for a key, or for every key when ``key`` is ``None``, narrowed by further
-        qualifiers.
+    def request(self, level: str, location: Location, key: str | None) -> FieldRequest:
+        """The request for a key, or for every key when ``key`` is ``None``.
 
         Raises:
-            ValueError: The set has no such key, or a qualifier names the kind or a value the key
-                already fixes.
+            ValueError: The set has no such key.
         """
-        found = None if key is None else self.loaded.key(key)
-        fixed = {} if found is None else found.accepted()
-        clashing = sorted(({"kind"} | set(fixed)) & set(qualifiers))
-        if clashing:
-            raise ValueError(f"ask by key; {key or 'the lookup'} fixes {', '.join(clashing)}")
-        return FieldRequest(
-            level=level,
-            location=location,
-            key=key,
-            kind=None if found is None else found.kind,
-            qualifiers=fixed | {name: (value,) for name, value in qualifiers.items()},
-        )
+        if key is not None:
+            self.loaded.key(key)
+        return FieldRequest(level=level, location=location, key=key)
 
     def answer(self, request: FieldRequest) -> Resolution:
-        self.loaded.vocabulary.check_predicate(request.kind, request.qualifiers)
         return self.views.get(request.level, AbsentLevel(request.level)).resolve(request)
 
     def resolve(self, request: FieldRequest) -> Resolution:
@@ -180,11 +166,9 @@ class _Lookups:
         if resolution not in self.resolutions:
             self.resolutions.append(resolution)
 
-    def lookup(
-        self, level: str, location: Location, key: str, qualifiers: Mapping[str, str]
-    ) -> Resolution:
+    def lookup(self, level: str, location: Location, key: str) -> Resolution:
         """The recorded answer to one key; requirements were checked when the catalog opened."""
-        return self.resolve(self.request(level, location, key, qualifiers))
+        return self.resolve(self.request(level, location, key))
 
     def missing(self) -> list[tuple[Resolution, RequirementRow]]:
         """Every required or recommended field a bound level lacks, recorded with its
@@ -193,7 +177,7 @@ class _Lookups:
         for row in self.loaded.requirements:
             if row.requirement == "optional" or row.level not in self.views:
                 continue
-            resolution = self.answer(self.request(row.level, row.location, row.key, {}))
+            resolution = self.answer(self.request(row.level, row.location, row.key))
             if resolution.status != "missing":
                 continue
             resolution = resolution.model_copy(update={"requirement": row.requirement})
@@ -202,19 +186,13 @@ class _Lookups:
         return found
 
     def find(
-        self,
-        level: str,
-        location: Location,
-        key: str,
-        qualifiers: Mapping[str, str],
-        absent_pending: bool = False,
+        self, level: str, location: Location, key: str, absent_pending: bool = False
     ) -> SourceReference | None:
         """The one field asked for, ``None`` when the level has none; with ``absent_pending``,
         also when only a field whose producer has not run would answer."""
-        request = self.request(level, location, key, qualifiers)
+        request = self.request(level, location, key)
         view = self.views.get(level)
         if absent_pending and isinstance(view, ReviewedLevel | ProducedLevel):
-            self.loaded.vocabulary.check_predicate(request.kind, request.qualifiers)
             resolution = replace(view, pending=()).resolve(request)
             self.record(resolution)
             return resolution.found()
@@ -224,16 +202,15 @@ class _Lookups:
         """Every field one key names on a level: each match of an ambiguous answer.
 
         Raises:
-            UnresolvedField: A field the key may name is undecided, or its producer has not run.
+            UnresolvedField: A field the key may name waits for its producer's run.
         """
-        resolution = self.lookup(level, location, key, {})
+        resolution = self.lookup(level, location, key)
         if resolution.status != "ambiguous":
             found = resolution.found()
             return () if found is None else (found,)
         answering = {entry.reference.address() for entry in self.views[level].entries}
         if any(
-            candidate.undecided or candidate.reference.address() not in answering
-            for candidate in resolution.candidates
+            candidate.reference.address() not in answering for candidate in resolution.candidates
         ):
             raise UnresolvedField(resolution)
         return tuple(candidate.reference for candidate in resolution.candidates)
@@ -243,17 +220,15 @@ class _Lookups:
         return Lookup(
             field=self.find,
             fields=self.find_all,
-            offered=lambda level, location: self.keys(level, location, {}),
+            offered=self.keys,
             known=frozenset(found.key for found in self.loaded.keys),
             sets={},
         )
 
-    def keys(
-        self, level: str, location: Location, qualifiers: Mapping[str, str]
-    ) -> tuple[str, ...]:
+    def keys(self, level: str, location: Location) -> tuple[str, ...]:
         """The keys a field the level holds answers; a later producer's keys wait until it runs,
         so every key listed reads."""
-        resolution = self.answer(self.request(level, location, None, qualifiers))
+        resolution = self.answer(self.request(level, location, None))
         view = self.views.get(level)
         held: set[Address] = (
             set() if view is None else {entry.reference.address() for entry in view.entries}
@@ -306,8 +281,7 @@ class Catalog:
     ``'Precursor_Quantity'``: the slots of :class:`DataCatalog`'s levels, holding names. The
     packaged rule levels whose version pattern admits ``software_version`` give the levels; the set's
     entries for that pattern give each level's fields. A slot's ``get`` returns the name or
-    ``None`` and takes further qualifiers, such as ``unit="minute"``. ``enforce`` checks the
-    set's requirements against the rule's levels once, here.
+    ``None``. ``enforce`` checks the set's requirements against the rule's levels once, here.
 
     Raises:
         ValueError: No packaged rule of the software admits the version, or ``enforce`` is set
@@ -348,9 +322,9 @@ class Catalog:
         self._lookups = _Lookups(set_name, loaded, views)
         _enforce((self._lookups,), enforce)
         lookup = Lookup(
-            field=self._key_field,
+            field=self._lookups.find,
             fields=self._lookups.find_all,
-            offered=self._offered,
+            offered=self._lookups.keys,
             known=frozenset(found.key for found in loaded.keys),
             sets={loaded.vocabulary.prefix: self._lookups.alone()},
         )
@@ -370,19 +344,6 @@ class Catalog:
             for row in self._lookups.rows(view, view.entries)
         ]
         return _fields_frame(rows)
-
-    def _key_field(
-        self,
-        level: str,
-        location: Location,
-        key: str,
-        qualifiers: Mapping[str, str],
-        absent_pending: bool = False,
-    ) -> SourceReference | None:
-        return self._lookups.find(level, location, key, qualifiers, absent_pending)
-
-    def _offered(self, level: str, location: Location) -> tuple[str, ...]:
-        return self._lookups.keys(level, location, {})
 
 
 @dataclass(frozen=True, slots=True)
@@ -450,31 +411,24 @@ class ComposedSets:
             raise ValueError("no set named")
         return next(iter(self.sets.values()))
 
-    def defining(self, key: str, qualifiers: Mapping[str, str] | None = None) -> list[_Lookups]:
-        """The sets that define a key and declare every further qualifier asked; the first set
-        that defines it when none declares them, so its lookup names what it lacks."""
+    def defining(self, key: str) -> list[_Lookups]:
+        """The sets that define a key.
+
+        Raises:
+            ValueError: No composed set defines the key.
+        """
         found = [lookups for lookups in self.sets.values() if lookups.loaded.has_key(key)]
         if not found:
             raise ValueError(f"unknown key {key!r}; keys: {sorted(self.known)}")
-        declaring = [
-            lookups
-            for lookups in found
-            if set(qualifiers or {}) <= set(lookups.loaded.vocabulary.qualifiers)
-        ]
-        return declaring or found[:1]
+        return found
 
     def find(
-        self,
-        level: str,
-        location: Location,
-        key: str,
-        qualifiers: Mapping[str, str],
-        absent_pending: bool = False,
+        self, level: str, location: Location, key: str, absent_pending: bool = False
     ) -> SourceReference | None:
         """The field one key names, asked of every set that defines the key; the first found."""
         found: SourceReference | None = None
-        for lookups in self.defining(key, qualifiers):
-            reference = lookups.find(level, location, key, qualifiers, absent_pending)
+        for lookups in self.defining(key):
+            reference = lookups.find(level, location, key, absent_pending)
             found = found or reference
         return found
 
@@ -489,9 +443,7 @@ class ComposedSets:
     def offered(self, level: str, location: Location) -> tuple[str, ...]:
         """The keys the level offers at one location, from every set."""
         return tuple(
-            sorted(
-                {key for lookups in self.sets.values() for key in lookups.keys(level, location, {})}
-            )
+            sorted({key for lookups in self.sets.values() for key in lookups.keys(level, location)})
         )
 
 
@@ -509,7 +461,7 @@ class DataCatalog:
     ``EG_PEP`` matrix, as AnnData returns it; a name that is no key reads the level's own field
     of that name, as cf_xarray does. ``layers.get("pep")`` is ``None`` when the vendor reports no
     PEP or APB2 left it out because it held one value or none, ``layers.name("pep")`` the
-    layer's name; both take further qualifiers. Ambiguous or unreviewed answers raise
+    layer's name. Ambiguous or unreviewed answers raise
     :class:`~apb_catalog.resolver.UnresolvedField`.
     """
 
@@ -672,7 +624,7 @@ def _check_answers(name: str, loaded: LoadedSet, metadata: Mapping[str, object])
 
 def _check_shared_keys(sets: Mapping[str, _Lookups]) -> None:
     """Require sets that share a key to name the same fields with it, level by level and slot by
-    slot; a set may name more, told apart by a qualifier the other set lacks.
+    slot; one set may name more than the other.
 
     Raises:
         ValueError: Two sets name different fields for one key in one slot of a level.
@@ -697,14 +649,13 @@ def _check_shared_keys(sets: Mapping[str, _Lookups]) -> None:
 
 def _fields_frame(rows: list[dict[str, object]]) -> pl.DataFrame:
     """The rows in :func:`~apb_catalog.table.catalog_table`'s column order, then ``present`` and
-    ``constant``, however many sets and qualifiers they come from."""
+    ``constant``, however many sets they come from."""
     if not rows:
         return pl.DataFrame()
     frame = pl.DataFrame(rows, infer_schema_length=None)
-    qualifiers = [name for name in frame.columns if name.startswith("qualifier.")]
-    return frame.select(
-        *KEY_COLUMNS, "key", "kind", *qualifiers, "requirement", "entry_id", "present", "constant"
-    ).with_columns(pl.col("constant").cast(pl.String))
+    return frame.select(*TABLE_COLUMNS, "present", "constant").with_columns(
+        pl.col("constant").cast(pl.String)
+    )
 
 
 def _retained(level: ParsedLevel) -> set[Address]:

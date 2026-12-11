@@ -1,2 +1,2 @@
-set,prefix,definition,kind_definition,purpose,used_by
-toy,toy,A synthetic field the tests look up.,Which synthetic field.,"Synthetic plugin set: a few ion fields from vendors, APB2 and apb-fasta.",apb-catalog tests
+set,prefix,definition,purpose,used_by,producer,requires,instruction
+toy,toy,A synthetic field the tests look up.,"Synthetic plugin set: a few ion fields from vendors, APB2 and apb-fasta.",apb-catalog tests,apb-fasta,fasta.provenance.peptide_verification,run `apb-fasta verify-peptides`

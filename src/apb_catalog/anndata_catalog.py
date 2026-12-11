@@ -126,10 +126,9 @@ class AnnDataLevel:
 
         ``layers``, ``var`` and ``obs`` keep the level's run and feature names; ``X`` is empty,
         since no set says which layer is primary. A key that names several fields in one slot
-        names each with the qualifiers that tell them apart, such as
-        ``intensity_norm_settings[aggregation=maxlfq]``; a field two keys name is written under
-        both. ``uns["catalog"]`` records, per slot, each column's set, key, qualifiers and the
-        level's own name for it; under ``absent``, the required and recommended keys the level
+        names each by its field, such as ``group[field=factor_value_treatment]``; a field two
+        keys name is written under both. ``uns["catalog"]`` records, per slot, each column's set,
+        key and the level's own name for it; under ``absent``, the required and recommended keys the level
         lacks; under ``source``, the level's APB2 record. The level itself is left unchanged.
         """
         columns = _cataloged(self.name, self._sets)
@@ -258,8 +257,8 @@ def _slot(entry: SourceEntry) -> Written:
 
 
 def _named(found: Sequence[tuple[str, SourceEntry]]) -> dict[str, tuple[str, SourceEntry]]:
-    """Each field under its key; the fields one key names in one slot under the key and the
-    qualifiers that tell them apart, ``key[name=value,…]``, and their own name where none does."""
+    """Each field under its key; the fields one key names in one slot under the key and their
+    own name, ``key[field=<name>]``."""
     by_key: dict[str, list[tuple[str, SourceEntry]]] = {}
     for item in found:
         by_key.setdefault(item[1].key, []).append(item)
@@ -268,27 +267,17 @@ def _named(found: Sequence[tuple[str, SourceEntry]]) -> dict[str, tuple[str, Sou
         if len(group) == 1:
             named[key] = group[0]
             continue
-        qualifiers = group[0][1].qualifiers
-        differing = [
-            name for name in qualifiers if len({entry.qualifiers[name] for _, entry in group}) > 1
-        ]
-        labels = [
-            ",".join(f"{name}={entry.qualifiers[name]}" for name in differing) for _, entry in group
-        ]
-        for label, (set_name, entry) in zip(labels, group, strict=True):
-            if label == "" or labels.count(label) > 1:
-                label = ",".join(filter(None, (label, f"field={field_name(entry.reference)}")))
-            named[f"{key}[{label}]"] = (set_name, entry)
+        for set_name, entry in group:
+            named[f"{key}[field={field_name(entry.reference)}]"] = (set_name, entry)
     return named
 
 
 def _described(found: Mapping[str, tuple[str, SourceEntry]]) -> dict[str, dict[str, object]]:
-    """What each written column is: its set, key, qualifiers and the level's own name for it."""
+    """What each written column is: its set, key and the level's own name for it."""
     return {
         name: {
             "set": set_name,
             "key": entry.key,
-            "qualifiers": dict(entry.qualifiers),
             "location": entry.reference.location,
             "name": field_name(entry.reference),
         }

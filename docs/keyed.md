@@ -23,7 +23,7 @@ MuData object with n_obs × n_vars = 4 × 12
     protein:	4 × 6
       var:	'library_q_value', 'q_value', 'decoy', 'contaminant', 'protein_assignment', 'fasta_accessions'
       uns:	'catalog'
-      layers:	'intensity', 'intensity_norm_settings[aggregation=top_n]', 'intensity_norm_settings[aggregation=maxlfq]', 'q_value'
+      layers:	'intensity', 'intensity_norm_settings[field=PG_Normalised]', 'intensity_norm_settings[field=PG_MaxLFQ]', 'q_value'
 ```
 
 ## What the new object holds
@@ -53,21 +53,21 @@ MuData object with n_obs × n_vars = 4 × 12
       layers:	'intensity', 'intensity_norm_settings'
     protein:	4 × 6
       uns:	'catalog'
-      layers:	'intensity', 'intensity_norm_settings[aggregation=top_n]', 'intensity_norm_settings[aggregation=maxlfq]'
+      layers:	'intensity', 'intensity_norm_settings[field=PG_Normalised]', 'intensity_norm_settings[field=PG_MaxLFQ]'
 ```
 
 ## One key, two fields
 
-DIA-NN 1.8 reports two protein intensities normalized as the run was set up: `PG_Normalised`, from the top N precursors, and `PG_MaxLFQ`. Both are `intensity_norm_settings`. The qualifier that tells them apart is added to the key, paired with its value:
+DIA-NN 1.8 reports two protein intensities normalized as the run was set up: `PG_Normalised`, from the top N precursors, and `PG_MaxLFQ`. Both are `intensity_norm_settings`, so each column adds the field's own name to the key:
 
 | Column | DIA-NN's name |
 | --- | --- |
 | `intensity` | `PG_Quantity` |
-| `intensity_norm_settings[aggregation=top_n]` | `PG_Normalised` |
-| `intensity_norm_settings[aggregation=maxlfq]` | `PG_MaxLFQ` |
+| `intensity_norm_settings[field=PG_Normalised]` | `PG_Normalised` |
+| `intensity_norm_settings[field=PG_MaxLFQ]` | `PG_MaxLFQ` |
 | `q_value` | `PG_Q_Value` |
 
-Two fields that no qualifier tells apart get their own name as well. With an SDRF and `obs_annotation_alpha` named, every factor column is `group`, so the factors `treatment` and `dose` become `group[field=factor_value_treatment]` and `group[field=factor_value_dose]`.
+With an SDRF and `obs_annotation_alpha` named, every factor column is `group`, so the factors `treatment` and `dose` become `group[field=factor_value_treatment]` and `group[field=factor_value_dose]`.
 
 ## The record in `uns["catalog"]`
 
@@ -75,14 +75,14 @@ Each column records where it came from:
 
 ```python
 protein = keyed["protein"]
-protein.uns["catalog"]["layers"]["intensity_norm_settings[aggregation=maxlfq]"]
+protein.uns["catalog"]["layers"]["intensity_norm_settings[field=PG_MaxLFQ]"]
 ```
 
 ```text
-{'set': 'abundance_alpha', 'key': 'intensity_norm_settings', 'qualifiers': {'normalization': 'run_setting', 'aggregation': 'maxlfq', 'ms_level': 'ms2'}, 'location': 'layers', 'name': 'PG_MaxLFQ'}
+{'set': 'abundance_alpha', 'key': 'intensity_norm_settings', 'location': 'layers', 'name': 'PG_MaxLFQ'}
 ```
 
-- **`layers`, `var`, `obs`:** for each column, its set, key, qualifiers, and the level's own name for the field and where it sat
+- **`layers`, `var`, `obs`:** for each column, its set, key, and the level's own name for the field and where it sat
 - **`absent`:** the required and recommended keys the level lacks. Spectronaut 21's ion level reports no unnormalized intensity, so with `abundance_alpha` the record reads `{'layers': {'intensity': 'recommended'}}`
 - **`source`:** the level's APB2 record, `uns["apb"]` as the result held it
 - **MuData root:** its own `uns["catalog"]` names the sets and holds the result's root record
