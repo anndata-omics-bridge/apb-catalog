@@ -182,7 +182,7 @@ Only the sets named answer.
 
 ## Require what an application needs
 
-A set's requirement rows say how strongly an application needs a field on each level: `required`, `recommended` or `optional`. `abundance_alpha` recommends an intensity on the precursor level; `apb_alpha` requires the identifiers, decoy and contaminant flags, and recommends `protein_assignment`. `fields()` lists them in `requirement`, and [Sets](sets.md) shows each set's table.
+Every key location of a set says how strongly an application needs the field there: `required`, `recommended` or `optional`. `abundance_alpha` recommends an intensity on every level; `apb_alpha` requires the identifiers, decoy and contaminant flags, and recommends `protein_assignment`. `fields()` lists them in `requirement`, and [Sets](sets.md) shows each set's table.
 
 `enforce` checks them once, when the catalog opens:
 
@@ -192,12 +192,12 @@ from apb_catalog.api import DataCatalog
 
 checked = DataCatalog(diann, "abundance_alpha", "apb_alpha", enforce="recommended")
 checked.fields().filter(
-    pl.col("level") == "peptidoform_ion", pl.col("requirement").is_not_null()
+    pl.col("level") == "peptidoform_ion", pl.col("requirement") != "optional"
 ).select("key", "slot", "requirement", "present")
 ```
 
 ```text
-shape: (8, 4)
+shape: (7, 4)
 ┌────────────────────┬────────┬─────────────┬─────────┐
 │ key                ┆ slot   ┆ requirement ┆ present │
 │ ---                ┆ ---    ┆ ---         ┆ ---     │
@@ -210,7 +210,6 @@ shape: (8, 4)
 │ decoy              ┆ var    ┆ required    ┆ true    │
 │ contaminant        ┆ var    ┆ required    ┆ true    │
 │ protein_assignment ┆ var    ┆ recommended ┆ true    │
-│ fasta_accessions   ┆ var    ┆ optional    ┆ true    │
 └────────────────────┴────────┴─────────────┴─────────┘
 ```
 

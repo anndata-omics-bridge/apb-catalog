@@ -24,7 +24,15 @@ def test_without_arguments_every_set_is_listed(
     assert _run() == 0
     output = capsys.readouterr().out
     assert f"{toy_set} (toy:): 22 entries, requirements" in output
-    assert "confidence_alpha (c:): 26 entries, coverage only" in output
+    assert "confidence_alpha (c:): 26 entries, requirements" in output
+
+
+def test_a_set_without_keys_is_coverage_only(
+    keyless_set: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Every key location states a requirement, so only a set without keys has none."""
+    assert _run() == 0
+    assert f"{keyless_set} (kl:): 0 entries, coverage only" in capsys.readouterr().out
 
 
 @pytest.fixture(autouse=True)
@@ -48,9 +56,11 @@ def test_check_fails_when_a_level_misses_a_required_field(
     assert "PASS DIA-NN 2.x peptidoform_ion" in output
 
 
-def test_a_set_without_requirements_never_fails(capsys: pytest.CaptureFixture[str]) -> None:
+def test_a_set_without_requirements_never_fails(
+    keyless_set: str, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Coverage-only sets list their levels without a verdict."""
-    assert _run("check", "confidence_alpha") == 0
+    assert _run("check", keyless_set) == 0
     assert "---- DIA-NN 2.x peptidoform_ion" in _words(capsys.readouterr().out)
 
 
@@ -77,7 +87,7 @@ def test_check_as_markdown_tables_each_rule_level(
         f"# {toy_set}: coverage by APB2's packaged rules, failing on required\n"
     )
     assert "| FAIL | FragPipe | 22\u201323 | peptidoform_ion | `group` |" in output
-    assert "| PASS | DIA-NN | 2.x | peptidoform_ion |  |  |  |" in output
+    assert "| PASS | DIA-NN | 2.x | peptidoform_ion |  |  | `contaminant` |" in output
 
 
 def test_fail_on_recommended_fails_a_level_that_only_warned(

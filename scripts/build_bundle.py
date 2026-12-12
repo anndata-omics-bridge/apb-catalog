@@ -428,6 +428,11 @@ def _keys(answer: Callable[[], tuple[str, ...]]) -> dict[str, JsonValue]:
         return {"error": "UnresolvedField", "status": error.resolution.status}
 
 
+def _asked_slot(location: Location) -> Location:
+    """The slot a request names: a level's ``var`` holds the fields of its ``varm`` tables."""
+    return "var" if location == "varm" else location
+
+
 def requests(sources: LoadedSet, level: str) -> list[Request]:
     """Every request a set's entries and requirement rows on one level ask, without repeats.
 
@@ -439,13 +444,10 @@ def requests(sources: LoadedSet, level: str) -> list[Request]:
         for entry in source.entries:
             if entry.reference.level not in (level, ANY):
                 continue
-            location: Location = (
-                "var" if entry.reference.location == "varm" else entry.reference.location
-            )
-            found.setdefault((level, location, entry.key))
+            found.setdefault((level, _asked_slot(entry.reference.location), entry.key))
     for row in sources.requirements:
         if row.level == level:
-            found.setdefault((level, row.location, row.key))
+            found.setdefault((level, _asked_slot(row.location), row.key))
     plain = list(found)
     prefix = sources.vocabulary.prefix
     return [*plain, *((at, location, f"{prefix}:{key}") for at, location, key in plain)]
@@ -578,7 +580,7 @@ def data_catalog_cases(
                     ]
                 else:
                     asked = [
-                        (row.level, row.location, row.key)
+                        (row.level, _asked_slot(row.location), row.key)
                         for row in sources.requirements
                         if row.level in parsed.levels
                     ]

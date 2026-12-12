@@ -29,7 +29,7 @@
 
 
 -- The tables' format version: apb-catalog-ts reports it as the vocabulary version.
-CREATE VIEW format AS SELECT '0.35' AS version;
+CREATE VIEW format AS SELECT '0.36' AS version;
 
 
 -- Tables -----------------------------------------------------------------------
@@ -62,7 +62,7 @@ CREATE TABLE key_locations (
     "key"       TEXT NOT NULL,  -- The key.
     location    TEXT NOT NULL   -- Where the key may appear, as <level>/<slot>: peptidoform_ion/layers. level: the quantification level, or * for every level, which only annotation and app fields use. slot: obs, var, layers or varm.
         CONSTRAINT location_pattern CHECK (level <> '' AND slot IN ('obs', 'var', 'layers', 'varm')),
-    requirement TEXT            -- How strongly the set's consumers need the key here: required, recommended or optional; empty when none is stated.
+    requirement TEXT NOT NULL   -- How strongly the set's consumers need the key here: required, recommended or optional; every location states one.
         CONSTRAINT requirement_level CHECK (requirement IN ('required', 'recommended', 'optional')),
     level TEXT GENERATED ALWAYS AS (substr(location, 1, instr(location, '/') - 1)) VIRTUAL,
     slot  TEXT GENERATED ALWAYS AS (substr(location, instr(location, '/') + 1)) VIRTUAL,

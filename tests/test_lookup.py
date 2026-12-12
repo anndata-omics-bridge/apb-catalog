@@ -243,14 +243,10 @@ def test_enforce_lists_every_missing_required_field_when_the_catalog_opens() -> 
     assert unenforced.var.get("peptide") is None, "without enforce, absence is None"
 
 
-def test_enforce_needs_requirements() -> None:
+def test_enforce_needs_requirements(keyless_set: str) -> None:
     """A catalog whose sets have no requirement rows has nothing to enforce."""
-    with pytest.raises(ValueError, match=r"\['confidence_alpha'\] set no requirements"):
-        Catalog("PEAKS", "13", "confidence_alpha", enforce="required")
-    with pytest.raises(ValueError, match=r"\['confidence_alpha'\] set no requirements"):
-        DataCatalog(
-            _result("peaks/rules.json", ["Normalized_Area"]), "confidence_alpha", enforce="required"
-        )
+    with pytest.raises(ValueError, match=r"\['keyless'\] set no requirements"):
+        Catalog("PEAKS", "13", keyless_set, enforce="required")
 
 
 def test_a_catalog_checks_its_rule_when_it_opens(caplog: pytest.LogCaptureFixture) -> None:

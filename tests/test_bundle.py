@@ -106,3 +106,12 @@ def test_every_outcome_is_among_the_expected_answers(test_bundle: Path) -> None:
     opened = {case.get("error") or case.get("warning") or "opened" for case in cases}
     assert opened == {"opened", "ValueError", "MissingRequiredField"}
     assert any(case.get("warning") == "MissingRequiredField" for case in cases)
+
+
+def test_every_request_names_a_slot_a_level_has(test_bundle: Path) -> None:
+    """A varm field is asked for in var, as the level's slots hold it; a requirement row on varm
+    included."""
+    for name in ("catalog", "data_catalog"):
+        cases = _rows(test_bundle / "cases" / f"{name}.json")
+        slots = {request["location"] for case in cases for request in case.get("requests", [])}
+        assert slots <= {"obs", "layers", "var"}, name

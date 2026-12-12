@@ -128,21 +128,21 @@ def test_a_later_producer_counts_with_what_to_run() -> None:
 def test_a_requirement_row_matches_its_key() -> None:
     """The abundance set's recommended row asks for an un-normalized intensity, not any intensity."""
     coverage = rule_coverage("abundance_alpha").filter(pl.col("software") == "FragPipe")
-    missing = coverage.filter(pl.col("name").is_null())
+    missing = coverage.filter(pl.col("name").is_null(), pl.col("requirement") != "optional")
     assert missing.select("key", "requirement").rows() == [("intensity", "recommended")]
     assert "intensity_norm_settings" in coverage.get_column("key").to_list()
     assert set(coverage.get_column("verdict")) == {"warn"}
 
 
-def test_a_set_without_requirements_reports_coverage_only() -> None:
-    """The confidence set judges nothing; a level without entries still has one row."""
-    coverage = rule_coverage("confidence_alpha")
+def test_a_set_without_requirements_reports_coverage_only(keyless_set: str) -> None:
+    """A set without keys judges nothing; a level without entries still has one row."""
+    coverage = rule_coverage(keyless_set)
     assert coverage.get_column("verdict").is_null().all()
     assert not coverage.filter(pl.col("key").is_null()).is_empty()
 
 
 def test_every_packaged_set_is_listed() -> None:
-    """The abundance and apb sets set requirements; every set has entries."""
+    """Every packaged set states requirements and has entries."""
     listed = sets()
     assert listed.get_column("set").to_list() == [
         "abundance_alpha",
@@ -156,8 +156,7 @@ def test_every_packaged_set_is_listed() -> None:
         "chromatography_alpha",
         "identity_alpha",
     ]
-    requirements = [True, False, False, False, True, False, False, False, False, True]
-    assert listed.get_column("has_requirements").to_list() == requirements
+    assert listed.get_column("has_requirements").all()
     assert (listed.get_column("entries") > 0).all()
 
 

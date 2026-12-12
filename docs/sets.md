@@ -56,9 +56,14 @@ How to read a set:
 
 ### Requirements
 
-| Key | Slot | peptidoform_ion |
-| --- | --- | :-: |
-| `intensity` | layers | recommended |
+| Key | Slot | protein | peptide | peptidoform | peptidoform_ion | peptidoform_fragment |
+| --- | --- | :-: | :-: | :-: | :-: | :-: |
+| `intensity_norm_settings` | layers | optional | optional | optional | optional | · |
+| `intensity` | layers | recommended | recommended | recommended | recommended | recommended |
+| `intensity_ms1` | layers | · | · | · | optional | · |
+| `intensity_ms1_norm_settings` | layers | · | · | · | optional | · |
+| `intensity_norm_unknown` | layers | · | · | · | optional | · |
+| `ibaq` | layers | optional | · | · | · | · |
 
 ### Coverage
 
@@ -66,17 +71,17 @@ How to read a set:
 
 <div class="coverage-matrix" markdown>
 
-| Software | Version | `intensity_norm_settings` | `intensity` | `ibaq` |
-| --- | --- | :-: | :-: | :-: |
-| AlphaDIA | 2.x | ✓ | · | · |
-| DIA-NN | 1.0–1.7 | ✓ | ✓ | · |
-| DIA-NN | 1.8–1.9 | ✓ | ✓ | · |
-| DIA-NN | 2.x | ✓ | · | · |
-| MaxQuant | 1.5, 1.6, 2.x | ✓ | ✓ | ✓ |
-| MSAngel | 2.x | ✓ | ✓ | · |
-| Spectronaut | 15 | ✓ | · | · |
-| Spectronaut | 19–20 | ✓ | · | · |
-| Spectronaut | 21 | ✓ | · | · |
+| Software | Version | `intensity_norm_settings` | `intensity` | `ibaq` | Check |
+| --- | --- | :-: | :-: | :-: | :-: |
+| AlphaDIA | 2.x | ✓ | · | · | warn |
+| DIA-NN | 1.0–1.7 | ✓ | ✓ | · | pass |
+| DIA-NN | 1.8–1.9 | ✓ | ✓ | · | pass |
+| DIA-NN | 2.x | ✓ | · | · | warn |
+| MaxQuant | 1.5, 1.6, 2.x | ✓ | ✓ | ✓ | pass |
+| MSAngel | 2.x | ✓ | ✓ | · | pass |
+| Spectronaut | 15 | ✓ | · | · | warn |
+| Spectronaut | 19–20 | ✓ | · | · | warn |
+| Spectronaut | 21 | ✓ | · | · | warn |
 
 </div>
 
@@ -84,9 +89,9 @@ How to read a set:
 
 <div class="coverage-matrix" markdown>
 
-| Software | Version | `intensity_norm_settings` | `intensity` |
-| --- | --- | :-: | :-: |
-| MaxQuant | 1.5, 1.6, 2.x | ✓ | ✓ |
+| Software | Version | `intensity_norm_settings` | `intensity` | Check |
+| --- | --- | :-: | :-: | :-: |
+| MaxQuant | 1.5, 1.6, 2.x | ✓ | ✓ | pass |
 
 </div>
 
@@ -94,11 +99,11 @@ How to read a set:
 
 <div class="coverage-matrix" markdown>
 
-| Software | Version | `intensity_norm_settings` | `intensity` |
-| --- | --- | :-: | :-: |
-| MaxQuant | 1.5, 1.6, 2.x | · | ✓ |
-| Sage | 0.x | · | ✓ |
-| WOMBAT-P | 0.9.11 | ✓ | · |
+| Software | Version | `intensity_norm_settings` | `intensity` | Check |
+| --- | --- | :-: | :-: | :-: |
+| MaxQuant | 1.5, 1.6, 2.x | · | ✓ | pass |
+| Sage | 0.x | · | ✓ | pass |
+| WOMBAT-P | 0.9.11 | ✓ | · | warn |
 
 </div>
 
@@ -136,13 +141,13 @@ How to read a set:
 
 <div class="coverage-matrix" markdown>
 
-| Software | Version | `intensity` |
-| --- | --- | :-: |
-| DIA-NN | 1.0–1.7 | ✓ |
-| DIA-NN | 1.8–1.9 | ✓ |
-| Spectronaut | 15 | ✓ |
-| Spectronaut | 19–20 | ✓ |
-| Spectronaut | 21 | ✓ |
+| Software | Version | `intensity` | Check |
+| --- | --- | :-: | :-: |
+| DIA-NN | 1.0–1.7 | ✓ | pass |
+| DIA-NN | 1.8–1.9 | ✓ | pass |
+| Spectronaut | 15 | ✓ | pass |
+| Spectronaut | 19–20 | ✓ | pass |
+| Spectronaut | 21 | ✓ | pass |
 
 </div>
 
@@ -247,35 +252,56 @@ How to read a set:
 | `fdr1_search1` |  | Global precursor q-value across the whole experiment, as DIA-NN's Global.Q.Value. |
 | `fdr1_search2` |  | Spectral-library precursor q-value, as DIA-NN's Lib.Q.Value. |
 
+### Requirements
+
+| Key | Slot | peptidoform_ion |
+| --- | --- | :-: |
+| `precursor_id` | var | required |
+| `sequence` | var | optional |
+| `modified_sequence` | var | optional |
+| `charge` | var | optional |
+| `mods` | var | optional |
+| `mod_sites` | var | optional |
+| `decoy` | var | optional |
+| `proteins` | var | recommended |
+| `uniprot_ids` | var | optional |
+| `rt` | layers | optional |
+| `rt` | var | optional |
+| `rt_start` | layers | optional |
+| `rt_stop` | layers | optional |
+| `fdr` | layers | optional |
+| `fdr1_search1` | var | optional |
+| `fdr1_search2` | var | optional |
+
 ### Coverage
 
 **peptidoform_ion**
 
 <div class="coverage-matrix" markdown>
 
-| Software | Version | `rt` (layers) | `rt_start` (layers) | `rt_stop` (layers) | `fdr` (layers) | `precursor_id` (var) | `sequence` (var) | `modified_sequence` (var) | `charge` (var) | `mods` (var) | `mod_sites` (var) | `decoy` (var) | `proteins` (var) | `uniprot_ids` (var) | `rt` (var) | `fdr1_search1` (var) | `fdr1_search2` (var) |
-| --- | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| AlphaDIA | 1.10 | · | · | · | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | · |
-| AlphaDIA | 1.12 | ✓ | · | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | · |
-| AlphaDIA | 2.x | ✓ | · | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | · |
-| AlphaPept | 0.5 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · |
-| DIA-NN | 1.0–1.7 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | ✓ | ✓ |
-| DIA-NN | 1.8–1.9 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | ✓ | ✓ |
-| DIA-NN | 2.x | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | ✓ | ✓ |
-| FragPipe | 22–23 | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | · | ✓ | · | · | · |
-| i2MassChroQ | 1.x | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | ✓ | · | · | · |
-| MaxQuant | 1.5, 1.6, 2.x | ✓ | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · |
-| MetaMorpheus | 1.x | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · |
-| MSAngel | 2.x | ✓ | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | ✓ | ✓ | ✓ | · | · |
-| pb_custom | any | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | ✓ | · | · | · |
-| PEAKS | 13 | ✓ | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | ✓ | ✓ | · | · |
-| ProlineStudio | 2.x | ✓ | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | ✓ | ✓ | ✓ | · | · |
-| quantms | 1.x | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · |
-| Sage | 0.x | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | · | ✓ | · | · | · |
-| Spectronaut | 15 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · |
-| Spectronaut | 19–20 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · |
-| Spectronaut | 21 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | ✓ |
-| WOMBAT-P | 0.9.11 | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | ✓ | ✓ | · | · | · |
+| Software | Version | `rt` (layers) | `rt_start` (layers) | `rt_stop` (layers) | `fdr` (layers) | `precursor_id` (var) | `sequence` (var) | `modified_sequence` (var) | `charge` (var) | `mods` (var) | `mod_sites` (var) | `decoy` (var) | `proteins` (var) | `uniprot_ids` (var) | `rt` (var) | `fdr1_search1` (var) | `fdr1_search2` (var) | Check |
+| --- | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| AlphaDIA | 1.10 | · | · | · | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | · | pass |
+| AlphaDIA | 1.12 | ✓ | · | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | · | pass |
+| AlphaDIA | 2.x | ✓ | · | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | · | pass |
+| AlphaPept | 0.5 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · | pass |
+| DIA-NN | 1.0–1.7 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | ✓ | ✓ | pass |
+| DIA-NN | 1.8–1.9 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | ✓ | ✓ | pass |
+| DIA-NN | 2.x | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | ✓ | ✓ | pass |
+| FragPipe | 22–23 | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | · | ✓ | · | · | · | warn |
+| i2MassChroQ | 1.x | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | ✓ | · | · | · | warn |
+| MaxQuant | 1.5, 1.6, 2.x | ✓ | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · | pass |
+| MetaMorpheus | 1.x | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · | pass |
+| MSAngel | 2.x | ✓ | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | ✓ | ✓ | ✓ | · | · | pass |
+| pb_custom | any | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | ✓ | · | · | · | warn |
+| PEAKS | 13 | ✓ | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | ✓ | ✓ | · | · | warn |
+| ProlineStudio | 2.x | ✓ | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | ✓ | ✓ | ✓ | · | · | pass |
+| quantms | 1.x | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · | pass |
+| Sage | 0.x | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | · | ✓ | · | · | · | warn |
+| Spectronaut | 15 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · | pass |
+| Spectronaut | 19–20 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · | pass |
+| Spectronaut | 21 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | ✓ | pass |
+| WOMBAT-P | 0.9.11 | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | ✓ | ✓ | · | · | · | pass |
 
 </div>
 
@@ -532,7 +558,7 @@ How to read a set:
 | `peptidoform_fragment` | var | · | · | · | · | recommended |
 | `decoy` | var | required | required | required | required | required |
 | `contaminant` | var | required | required | required | required | required |
-| `protein_assignment` | var | · | recommended | recommended | recommended | recommended |
+| `protein_assignment` | var | required | recommended | recommended | recommended | recommended |
 | `fasta_accessions` | var | optional | optional | optional | optional | optional |
 
 ### Coverage
@@ -828,17 +854,38 @@ How to read a set:
 | `aligned_peak_fwhm` |  | The width at half maximum, on the aligned scale of aligned_retention_time. |
 | `mean_apex_retention_time` |  | A mean of apex times the software reports beside its apex retention time; what it averages over is not established. |
 
+### Requirements
+
+| Key | Slot | peptidoform | peptidoform_ion |
+| --- | --- | :-: | :-: |
+| `retention_time` | layers | · | recommended |
+| `retention_time` | var | optional | optional |
+| `predicted_retention_time` | layers | · | optional |
+| `library_retention_time` | layers | · | optional |
+| `library_retention_time` | var | · | optional |
+| `peak_fwhm` | layers | · | optional |
+| `peak_start` | layers | · | optional |
+| `peak_end` | layers | · | optional |
+| `aligned_retention_time` | layers | · | optional |
+| `aligned_retention_time` | var | optional | optional |
+| `aligned_peak_start` | layers | · | optional |
+| `aligned_peak_end` | layers | · | optional |
+| `peak_width` | layers | · | optional |
+| `ms2_retention_time` | layers | · | optional |
+| `aligned_peak_fwhm` | layers | · | optional |
+| `mean_apex_retention_time` | layers | · | optional |
+
 ### Coverage
 
 **peptidoform**, all `var`
 
 <div class="coverage-matrix" markdown>
 
-| Software | Version | `retention_time` | `aligned_retention_time` |
-| --- | --- | :-: | :-: |
-| MaxQuant | 1.5, 1.6, 2.x | ✓ | ✓ |
-| Sage | 0.x | · | · |
-| WOMBAT-P | 0.9.11 | · | · |
+| Software | Version | `retention_time` | `aligned_retention_time` | Check |
+| --- | --- | :-: | :-: | :-: |
+| MaxQuant | 1.5, 1.6, 2.x | ✓ | ✓ | pass |
+| Sage | 0.x | · | · | pass |
+| WOMBAT-P | 0.9.11 | · | · | pass |
 
 </div>
 
@@ -846,29 +893,29 @@ How to read a set:
 
 <div class="coverage-matrix" markdown>
 
-| Software | Version | `retention_time` (layers) | `predicted_retention_time` (layers) | `library_retention_time` (layers) | `peak_fwhm` (layers) | `peak_start` (layers) | `peak_end` (layers) | `aligned_retention_time` (layers) | `aligned_peak_start` (layers) | `aligned_peak_end` (layers) | `peak_width` (layers) | `ms2_retention_time` (layers) | `aligned_peak_fwhm` (layers) | `mean_apex_retention_time` (layers) | `retention_time` (var) | `library_retention_time` (var) | `aligned_retention_time` (var) |
-| --- | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| AlphaDIA | 1.10 | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · |
-| AlphaDIA | 1.12 | ✓ | ✓ | ✓ | ✓ | · | · | · | · | · | · | · | · | · | · | · | · |
-| AlphaDIA | 2.x | ✓ | ✓ | ✓ | ✓ | · | · | · | · | · | · | · | · | · | · | · | · |
-| AlphaPept | 0.5 | ✓ | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | · | · | · | · | · |
-| DIA-NN | 1.0–1.7 | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · | · | · | · | · | ✓ | · |
-| DIA-NN | 1.8–1.9 | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | · | · | · | ✓ | · |
-| DIA-NN | 2.x | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | · | · | · | ✓ | · |
-| FragPipe | 22–23 | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · | · | · | · | · | · | · | · |
-| i2MassChroQ | 1.x | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · |
-| MaxQuant | 1.5, 1.6, 2.x | ✓ | · | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | · | · |
-| MetaMorpheus | 1.x | ✓ | · | · | · | ✓ | ✓ | · | · | · | · | ✓ | · | · | · | · | · |
-| MSAngel | 2.x | ✓ | · | · | · | · | · | ✓ | · | · | · | · | · | · | ✓ | · | ✓ |
-| pb_custom | any | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · |
-| PEAKS | 13 | ✓ | · | · | · | · | · | · | · | · | · | · | · | · | ✓ | · | · |
-| ProlineStudio | 2.x | ✓ | · | · | · | · | · | ✓ | · | · | · | · | · | · | ✓ | · | ✓ |
-| quantms | 1.x | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · |
-| Sage | 0.x | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · |
-| Spectronaut | 15 | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | · | ✓ | · |
-| Spectronaut | 19–20 | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | · | ✓ | · |
-| Spectronaut | 21 | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | · | ✓ | · |
-| WOMBAT-P | 0.9.11 | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · |
+| Software | Version | `retention_time` (layers) | `predicted_retention_time` (layers) | `library_retention_time` (layers) | `peak_fwhm` (layers) | `peak_start` (layers) | `peak_end` (layers) | `aligned_retention_time` (layers) | `aligned_peak_start` (layers) | `aligned_peak_end` (layers) | `peak_width` (layers) | `ms2_retention_time` (layers) | `aligned_peak_fwhm` (layers) | `mean_apex_retention_time` (layers) | `retention_time` (var) | `library_retention_time` (var) | `aligned_retention_time` (var) | Check |
+| --- | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| AlphaDIA | 1.10 | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | warn |
+| AlphaDIA | 1.12 | ✓ | ✓ | ✓ | ✓ | · | · | · | · | · | · | · | · | · | · | · | · | pass |
+| AlphaDIA | 2.x | ✓ | ✓ | ✓ | ✓ | · | · | · | · | · | · | · | · | · | · | · | · | pass |
+| AlphaPept | 0.5 | ✓ | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | · | · | · | · | · | pass |
+| DIA-NN | 1.0–1.7 | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · | · | · | · | · | ✓ | · | pass |
+| DIA-NN | 1.8–1.9 | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | · | · | · | ✓ | · | pass |
+| DIA-NN | 2.x | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | · | · | · | ✓ | · | pass |
+| FragPipe | 22–23 | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · | · | · | · | · | · | · | · | pass |
+| i2MassChroQ | 1.x | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | warn |
+| MaxQuant | 1.5, 1.6, 2.x | ✓ | · | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | · | · | pass |
+| MetaMorpheus | 1.x | ✓ | · | · | · | ✓ | ✓ | · | · | · | · | ✓ | · | · | · | · | · | pass |
+| MSAngel | 2.x | ✓ | · | · | · | · | · | ✓ | · | · | · | · | · | · | ✓ | · | ✓ | pass |
+| pb_custom | any | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | warn |
+| PEAKS | 13 | ✓ | · | · | · | · | · | · | · | · | · | · | · | · | ✓ | · | · | pass |
+| ProlineStudio | 2.x | ✓ | · | · | · | · | · | ✓ | · | · | · | · | · | · | ✓ | · | ✓ | pass |
+| quantms | 1.x | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | warn |
+| Sage | 0.x | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | warn |
+| Spectronaut | 15 | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | · | ✓ | · | pass |
+| Spectronaut | 19–20 | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | · | ✓ | · | pass |
+| Spectronaut | 21 | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | ✓ | · | ✓ | · | pass |
+| WOMBAT-P | 0.9.11 | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | warn |
 
 </div>
 
@@ -1016,23 +1063,34 @@ How to read a set:
 | `library_q_value` |  | The q-value of the identification's spectral-library entry, built across all runs; lower is better. |
 | `quantification_q_value` |  | The smallest false discovery rate at which the signal quantified for this identification, such as its MS1 peak, is accepted as belonging to it; lower is better. In layers per run; in var across the whole experiment. |
 
+### Requirements
+
+| Key | Slot | protein | peptide | peptidoform | peptidoform_ion |
+| --- | --- | :-: | :-: | :-: | :-: |
+| `q_value` | layers | recommended | · | · | recommended |
+| `q_value` | var | optional | · | · | optional |
+| `pep` | layers | · | · | · | optional |
+| `pep` | var | · | optional | optional | · |
+| `library_q_value` | var | optional | · | · | optional |
+| `quantification_q_value` | var | · | · | optional | optional |
+
 ### Coverage
 
 **protein**
 
 <div class="coverage-matrix" markdown>
 
-| Software | Version | `q_value` (layers) | `q_value` (var) | `library_q_value` (var) |
-| --- | --- | :-: | :-: | :-: |
-| AlphaDIA | 2.x | · | · | · |
-| DIA-NN | 1.0–1.7 | ✓ | ✓ | · |
-| DIA-NN | 1.8–1.9 | ✓ | ✓ | ✓ |
-| DIA-NN | 2.x | ✓ | ✓ | ✓ |
-| MaxQuant | 1.5, 1.6, 2.x | · | ✓ | · |
-| MSAngel | 2.x | · | · | · |
-| Spectronaut | 15 | · | · | · |
-| Spectronaut | 19–20 | ✓ | ✓ | · |
-| Spectronaut | 21 | ✓ | ✓ | ✓ |
+| Software | Version | `q_value` (layers) | `q_value` (var) | `library_q_value` (var) | Check |
+| --- | --- | :-: | :-: | :-: | :-: |
+| AlphaDIA | 2.x | · | · | · | warn |
+| DIA-NN | 1.0–1.7 | ✓ | ✓ | · | pass |
+| DIA-NN | 1.8–1.9 | ✓ | ✓ | ✓ | pass |
+| DIA-NN | 2.x | ✓ | ✓ | ✓ | pass |
+| MaxQuant | 1.5, 1.6, 2.x | · | ✓ | · | warn |
+| MSAngel | 2.x | · | · | · | warn |
+| Spectronaut | 15 | · | · | · | warn |
+| Spectronaut | 19–20 | ✓ | ✓ | · | pass |
+| Spectronaut | 21 | ✓ | ✓ | ✓ | pass |
 
 </div>
 
@@ -1040,9 +1098,9 @@ How to read a set:
 
 <div class="coverage-matrix" markdown>
 
-| Software | Version | `pep` |
-| --- | --- | :-: |
-| MaxQuant | 1.5, 1.6, 2.x | ✓ |
+| Software | Version | `pep` | Check |
+| --- | --- | :-: | :-: |
+| MaxQuant | 1.5, 1.6, 2.x | ✓ | pass |
 
 </div>
 
@@ -1050,11 +1108,11 @@ How to read a set:
 
 <div class="coverage-matrix" markdown>
 
-| Software | Version | `pep` | `quantification_q_value` |
-| --- | --- | :-: | :-: |
-| MaxQuant | 1.5, 1.6, 2.x | ✓ | · |
-| Sage | 0.x | · | ✓ |
-| WOMBAT-P | 0.9.11 | · | · |
+| Software | Version | `pep` | `quantification_q_value` | Check |
+| --- | --- | :-: | :-: | :-: |
+| MaxQuant | 1.5, 1.6, 2.x | ✓ | · | pass |
+| Sage | 0.x | · | ✓ | pass |
+| WOMBAT-P | 0.9.11 | · | · | pass |
 
 </div>
 
@@ -1062,29 +1120,29 @@ How to read a set:
 
 <div class="coverage-matrix" markdown>
 
-| Software | Version | `q_value` (layers) | `pep` (layers) | `q_value` (var) | `library_q_value` (var) | `quantification_q_value` (var) |
-| --- | --- | :-: | :-: | :-: | :-: | :-: |
-| AlphaDIA | 1.10 | · | · | · | · | · |
-| AlphaDIA | 1.12 | ✓ | · | · | · | · |
-| AlphaDIA | 2.x | ✓ | · | · | · | · |
-| AlphaPept | 0.5 | ✓ | · | · | · | · |
-| DIA-NN | 1.0–1.7 | ✓ | · | ✓ | ✓ | · |
-| DIA-NN | 1.8–1.9 | ✓ | ✓ | ✓ | ✓ | · |
-| DIA-NN | 2.x | ✓ | ✓ | ✓ | ✓ | · |
-| FragPipe | 22–23 | · | · | · | · | · |
-| i2MassChroQ | 1.x | · | · | · | · | · |
-| MaxQuant | 1.5, 1.6, 2.x | · | ✓ | · | · | · |
-| MetaMorpheus | 1.x | · | · | · | · | · |
-| MSAngel | 2.x | · | · | · | · | · |
-| pb_custom | any | · | · | · | · | · |
-| PEAKS | 13 | · | · | · | · | · |
-| ProlineStudio | 2.x | · | · | · | · | · |
-| quantms | 1.x | · | · | · | · | · |
-| Sage | 0.x | · | · | · | · | ✓ |
-| Spectronaut | 15 | ✓ | ✓ | · | · | · |
-| Spectronaut | 19–20 | ✓ | ✓ | · | · | · |
-| Spectronaut | 21 | ✓ | ✓ | · | ✓ | · |
-| WOMBAT-P | 0.9.11 | · | · | · | · | · |
+| Software | Version | `q_value` (layers) | `pep` (layers) | `q_value` (var) | `library_q_value` (var) | `quantification_q_value` (var) | Check |
+| --- | --- | :-: | :-: | :-: | :-: | :-: | :-: |
+| AlphaDIA | 1.10 | · | · | · | · | · | warn |
+| AlphaDIA | 1.12 | ✓ | · | · | · | · | pass |
+| AlphaDIA | 2.x | ✓ | · | · | · | · | pass |
+| AlphaPept | 0.5 | ✓ | · | · | · | · | pass |
+| DIA-NN | 1.0–1.7 | ✓ | · | ✓ | ✓ | · | pass |
+| DIA-NN | 1.8–1.9 | ✓ | ✓ | ✓ | ✓ | · | pass |
+| DIA-NN | 2.x | ✓ | ✓ | ✓ | ✓ | · | pass |
+| FragPipe | 22–23 | · | · | · | · | · | warn |
+| i2MassChroQ | 1.x | · | · | · | · | · | warn |
+| MaxQuant | 1.5, 1.6, 2.x | · | ✓ | · | · | · | warn |
+| MetaMorpheus | 1.x | · | · | · | · | · | warn |
+| MSAngel | 2.x | · | · | · | · | · | warn |
+| pb_custom | any | · | · | · | · | · | warn |
+| PEAKS | 13 | · | · | · | · | · | warn |
+| ProlineStudio | 2.x | · | · | · | · | · | warn |
+| quantms | 1.x | · | · | · | · | · | warn |
+| Sage | 0.x | · | · | · | · | ✓ | warn |
+| Spectronaut | 15 | ✓ | ✓ | · | · | · | pass |
+| Spectronaut | 19–20 | ✓ | ✓ | · | · | · | pass |
+| Spectronaut | 21 | ✓ | ✓ | · | ✓ | · | pass |
+| WOMBAT-P | 0.9.11 | · | · | · | · | · | warn |
 
 </div>
 
@@ -1161,6 +1219,24 @@ How to read a set:
 | `reported_leading_protein_length` |  | apb-fasta's peptide verification: The leading protein's sequence length. |
 | `reported_leading_tryptic_peptides` |  | apb-fasta's peptide verification: The leading protein's tryptic peptides of 7 to 29 residues, cleaved after K or R unless P follows. |
 
+### Requirements
+
+| Key | Slot | peptide | peptidoform | peptidoform_ion | peptidoform_fragment |
+| --- | --- | :-: | :-: | :-: | :-: |
+| `peptide_in_fasta` | varm | optional | · | optional | · |
+| `fasta_matching_protein_count` | varm | optional | optional | optional | optional |
+| `fasta_matching_protein_ids` | varm | optional | · | optional | · |
+| `fasta_matching_organisms` | varm | optional | · | optional | · |
+| `fasta_matches_contaminant` | varm | optional | · | optional | · |
+| `reported_member_organisms` | varm | optional | · | optional | · |
+| `reported_members_contaminant` | varm | optional | · | optional | · |
+| `reported_leading_id` | varm | optional | · | optional | · |
+| `reported_leading_accession` | varm | optional | · | optional | · |
+| `reported_leading_description` | varm | optional | · | optional | · |
+| `reported_leading_gene_name` | varm | optional | · | optional | · |
+| `reported_leading_protein_length` | varm | optional | · | optional | · |
+| `reported_leading_tryptic_peptides` | varm | optional | · | optional | · |
+
 ### Fields
 
 | Key | Slot | Source | Versions | APB field | Levels |
@@ -1197,6 +1273,15 @@ How to read a set:
 | `fasta_gene_names` |  | apb-fasta's protein annotation: The ';'-joined gene names of the group's members found in the FASTA, distinct, in member order. |
 | `fasta_organism_names` |  | apb-fasta's protein annotation: The ';'-joined organism names of the group's members found in the FASTA, distinct, in member order. |
 
+### Requirements
+
+| Key | Slot | protein | peptidoform_ion |
+| --- | --- | :-: | :-: |
+| `any_member_in_fasta` | varm | optional | optional |
+| `fasta_descriptions` | varm | optional | optional |
+| `fasta_gene_names` | varm | optional | optional |
+| `fasta_organism_names` | varm | optional | optional |
+
 ### Fields
 
 | Key | Slot | Source | Versions | APB field | Levels |
@@ -1227,9 +1312,13 @@ How to read a set:
 
 ### Requirements
 
-| Key | Slot | peptidoform_ion |
-| --- | --- | :-: |
-| `charge` | var | required |
+| Key | Slot | peptide | peptidoform | peptidoform_ion | peptidoform_fragment |
+| --- | --- | :-: | :-: | :-: | :-: |
+| `sequence` | var | recommended | recommended | recommended | recommended |
+| `modified_sequence` | var | · | recommended | recommended | recommended |
+| `modifications` | var | · | optional | optional | · |
+| `modification_sites` | var | · | · | optional | · |
+| `charge` | var | · | · | required | recommended |
 
 ### Coverage
 
@@ -1237,9 +1326,9 @@ How to read a set:
 
 <div class="coverage-matrix" markdown>
 
-| Software | Version | `sequence` |
-| --- | --- | :-: |
-| MaxQuant | 1.5, 1.6, 2.x | ✓ |
+| Software | Version | `sequence` | Check |
+| --- | --- | :-: | :-: |
+| MaxQuant | 1.5, 1.6, 2.x | ✓ | pass |
 
 </div>
 
@@ -1247,11 +1336,11 @@ How to read a set:
 
 <div class="coverage-matrix" markdown>
 
-| Software | Version | `sequence` | `modified_sequence` | `modifications` |
-| --- | --- | :-: | :-: | :-: |
-| MaxQuant | 1.5, 1.6, 2.x | ✓ | · | ✓ |
-| Sage | 0.x | · | ✓ | · |
-| WOMBAT-P | 0.9.11 | · | ✓ | · |
+| Software | Version | `sequence` | `modified_sequence` | `modifications` | Check |
+| --- | --- | :-: | :-: | :-: | :-: |
+| MaxQuant | 1.5, 1.6, 2.x | ✓ | · | ✓ | warn |
+| Sage | 0.x | · | ✓ | · | warn |
+| WOMBAT-P | 0.9.11 | · | ✓ | · | warn |
 
 </div>
 
@@ -1261,27 +1350,27 @@ How to read a set:
 
 | Software | Version | `sequence` | `modified_sequence` | `modifications` | `modification_sites` | `charge` | Check |
 | --- | --- | :-: | :-: | :-: | :-: | :-: | :-: |
-| AlphaDIA | 1.10 | ✓ | · | ✓ | ✓ | ✓ | pass |
-| AlphaDIA | 1.12 | ✓ | · | ✓ | ✓ | ✓ | pass |
-| AlphaDIA | 2.x | ✓ | · | ✓ | ✓ | ✓ | pass |
+| AlphaDIA | 1.10 | ✓ | · | ✓ | ✓ | ✓ | warn |
+| AlphaDIA | 1.12 | ✓ | · | ✓ | ✓ | ✓ | warn |
+| AlphaDIA | 2.x | ✓ | · | ✓ | ✓ | ✓ | warn |
 | AlphaPept | 0.5 | ✓ | ✓ | · | · | ✓ | pass |
 | DIA-NN | 1.0–1.7 | ✓ | ✓ | · | · | ✓ | pass |
 | DIA-NN | 1.8–1.9 | ✓ | ✓ | · | · | ✓ | pass |
 | DIA-NN | 2.x | ✓ | ✓ | · | · | ✓ | pass |
 | FragPipe | 22–23 | ✓ | ✓ | ✓ | · | ✓ | pass |
-| i2MassChroQ | 1.x | ✓ | · | · | · | ✓ | pass |
+| i2MassChroQ | 1.x | ✓ | · | · | · | ✓ | warn |
 | MaxQuant | 1.5, 1.6, 2.x | ✓ | ✓ | ✓ | · | ✓ | pass |
 | MetaMorpheus | 1.x | ✓ | ✓ | · | · | ✓ | pass |
-| MSAngel | 2.x | ✓ | · | ✓ | · | ✓ | pass |
-| pb_custom | any | ✓ | · | · | · | ✓ | pass |
-| PEAKS | 13 | · | ✓ | · | · | ✓ | pass |
-| ProlineStudio | 2.x | ✓ | · | ✓ | · | ✓ | pass |
-| quantms | 1.x | · | ✓ | · | · | ✓ | pass |
-| Sage | 0.x | · | ✓ | · | · | ✓ | pass |
+| MSAngel | 2.x | ✓ | · | ✓ | · | ✓ | warn |
+| pb_custom | any | ✓ | · | · | · | ✓ | warn |
+| PEAKS | 13 | · | ✓ | · | · | ✓ | warn |
+| ProlineStudio | 2.x | ✓ | · | ✓ | · | ✓ | warn |
+| quantms | 1.x | · | ✓ | · | · | ✓ | warn |
+| Sage | 0.x | · | ✓ | · | · | ✓ | warn |
 | Spectronaut | 15 | ✓ | ✓ | · | · | ✓ | pass |
 | Spectronaut | 19–20 | ✓ | ✓ | · | · | ✓ | pass |
 | Spectronaut | 21 | ✓ | ✓ | · | · | ✓ | pass |
-| WOMBAT-P | 0.9.11 | · | ✓ | · | · | ✓ | pass |
+| WOMBAT-P | 0.9.11 | · | ✓ | · | · | ✓ | warn |
 
 </div>
 
@@ -1289,13 +1378,13 @@ How to read a set:
 
 <div class="coverage-matrix" markdown>
 
-| Software | Version | `sequence` | `modified_sequence` | `charge` |
-| --- | --- | :-: | :-: | :-: |
-| DIA-NN | 1.0–1.7 | · | ✓ | ✓ |
-| DIA-NN | 1.8–1.9 | · | ✓ | ✓ |
-| Spectronaut | 15 | ✓ | ✓ | ✓ |
-| Spectronaut | 19–20 | ✓ | ✓ | ✓ |
-| Spectronaut | 21 | ✓ | ✓ | ✓ |
+| Software | Version | `sequence` | `modified_sequence` | `charge` | Check |
+| --- | --- | :-: | :-: | :-: | :-: |
+| DIA-NN | 1.0–1.7 | · | ✓ | ✓ | warn |
+| DIA-NN | 1.8–1.9 | · | ✓ | ✓ | warn |
+| Spectronaut | 15 | ✓ | ✓ | ✓ | pass |
+| Spectronaut | 19–20 | ✓ | ✓ | ✓ | pass |
+| Spectronaut | 21 | ✓ | ✓ | ✓ | pass |
 
 </div>
 
@@ -1396,6 +1485,13 @@ How to read a set:
 | `group` |  | The experimental group a sample belongs to: prolfqua's group, MSstats' Condition. |
 | `subject` |  | The biological subject a sample comes from; one value across groups marks a repeated subject: prolfqua's subject, MSstats' BioReplicate. |
 
+### Requirements
+
+| Key | Slot |
+| --- | --- |
+| `group` | obs |
+| `subject` | obs |
+
 ### Fields
 
 **`group`**
@@ -1442,17 +1538,33 @@ How to read a set:
 | `vendor_contaminant` |  | A protein the vendor lists is a contaminant entry of the FASTA. |
 | `marked_contaminant` |  | The vendor marks the feature as a contaminant it flags or adds itself; APB2 normalizes the mark to apb_Contaminant. A vendor that marks no contaminants has no row. |
 
+### Requirements
+
+| Key | Slot | peptidoform | peptidoform_ion |
+| --- | --- | :-: | :-: |
+| `q_value` | layers | · | recommended |
+| `q_value` | var | · | recommended |
+| `library_q_value` | var | · | optional |
+| `decoy` | var | recommended | recommended |
+| `matched_proteins` | varm | optional | optional |
+| `matched_organisms` | varm | optional | optional |
+| `matched_contaminant` | varm | optional | optional |
+| `vendor_proteins` | var | required | required |
+| `vendor_organisms` | varm | optional | optional |
+| `vendor_contaminant` | varm | optional | optional |
+| `marked_contaminant` | var | optional | optional |
+
 ### Coverage
 
 **peptidoform**, all `var`
 
 <div class="coverage-matrix" markdown>
 
-| Software | Version | `decoy` | `vendor_proteins` | `marked_contaminant` |
-| --- | --- | :-: | :-: | :-: |
-| MaxQuant | 1.5, 1.6, 2.x | ✓ | ✓ | ✓ |
-| Sage | 0.x | ✓ | ✓ | · |
-| WOMBAT-P | 0.9.11 | · | ✓ | ✓ |
+| Software | Version | `decoy` | `vendor_proteins` | `marked_contaminant` | Check |
+| --- | --- | :-: | :-: | :-: | :-: |
+| MaxQuant | 1.5, 1.6, 2.x | ✓ | ✓ | ✓ | pass |
+| Sage | 0.x | ✓ | ✓ | · | pass |
+| WOMBAT-P | 0.9.11 | · | ✓ | ✓ | warn |
 
 </div>
 
@@ -1460,29 +1572,29 @@ How to read a set:
 
 <div class="coverage-matrix" markdown>
 
-| Software | Version | `q_value` (layers) | `q_value` (var) | `library_q_value` (var) | `decoy` (var) | `vendor_proteins` (var) | `marked_contaminant` (var) |
-| --- | --- | :-: | :-: | :-: | :-: | :-: | :-: |
-| AlphaDIA | 1.10 | · | · | · | ✓ | ✓ | · |
-| AlphaDIA | 1.12 | ✓ | · | · | ✓ | ✓ | · |
-| AlphaDIA | 2.x | ✓ | · | · | ✓ | ✓ | · |
-| AlphaPept | 0.5 | · | · | · | ✓ | ✓ | · |
-| DIA-NN | 1.0–1.7 | ✓ | ✓ | ✓ | ✓ | ✓ | · |
-| DIA-NN | 1.8–1.9 | ✓ | ✓ | ✓ | ✓ | ✓ | · |
-| DIA-NN | 2.x | ✓ | ✓ | ✓ | ✓ | ✓ | · |
-| FragPipe | 22–23 | · | · | · | ✓ | ✓ | ✓ |
-| i2MassChroQ | 1.x | · | · | · | · | ✓ | · |
-| MaxQuant | 1.5, 1.6, 2.x | · | · | · | ✓ | ✓ | ✓ |
-| MetaMorpheus | 1.x | · | · | · | ✓ | ✓ | · |
-| MSAngel | 2.x | · | · | · | · | ✓ | · |
-| pb_custom | any | · | · | · | · | ✓ | · |
-| PEAKS | 13 | · | · | · | · | ✓ | · |
-| ProlineStudio | 2.x | · | · | · | · | ✓ | · |
-| quantms | 1.x | · | · | · | ✓ | ✓ | · |
-| Sage | 0.x | · | · | · | ✓ | ✓ | · |
-| Spectronaut | 15 | ✓ | · | · | ✓ | ✓ | · |
-| Spectronaut | 19–20 | ✓ | · | · | ✓ | ✓ | · |
-| Spectronaut | 21 | ✓ | · | ✓ | ✓ | ✓ | · |
-| WOMBAT-P | 0.9.11 | · | · | · | · | ✓ | ✓ |
+| Software | Version | `q_value` (layers) | `q_value` (var) | `library_q_value` (var) | `decoy` (var) | `vendor_proteins` (var) | `marked_contaminant` (var) | Check |
+| --- | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| AlphaDIA | 1.10 | · | · | · | ✓ | ✓ | · | warn |
+| AlphaDIA | 1.12 | ✓ | · | · | ✓ | ✓ | · | warn |
+| AlphaDIA | 2.x | ✓ | · | · | ✓ | ✓ | · | warn |
+| AlphaPept | 0.5 | · | · | · | ✓ | ✓ | · | warn |
+| DIA-NN | 1.0–1.7 | ✓ | ✓ | ✓ | ✓ | ✓ | · | pass |
+| DIA-NN | 1.8–1.9 | ✓ | ✓ | ✓ | ✓ | ✓ | · | pass |
+| DIA-NN | 2.x | ✓ | ✓ | ✓ | ✓ | ✓ | · | pass |
+| FragPipe | 22–23 | · | · | · | ✓ | ✓ | ✓ | warn |
+| i2MassChroQ | 1.x | · | · | · | · | ✓ | · | warn |
+| MaxQuant | 1.5, 1.6, 2.x | · | · | · | ✓ | ✓ | ✓ | warn |
+| MetaMorpheus | 1.x | · | · | · | ✓ | ✓ | · | warn |
+| MSAngel | 2.x | · | · | · | · | ✓ | · | warn |
+| pb_custom | any | · | · | · | · | ✓ | · | warn |
+| PEAKS | 13 | · | · | · | · | ✓ | · | warn |
+| ProlineStudio | 2.x | · | · | · | · | ✓ | · | warn |
+| quantms | 1.x | · | · | · | ✓ | ✓ | · | warn |
+| Sage | 0.x | · | · | · | ✓ | ✓ | · | warn |
+| Spectronaut | 15 | ✓ | · | · | ✓ | ✓ | · | warn |
+| Spectronaut | 19–20 | ✓ | · | · | ✓ | ✓ | · | warn |
+| Spectronaut | 21 | ✓ | · | ✓ | ✓ | ✓ | · | warn |
+| WOMBAT-P | 0.9.11 | · | · | · | · | ✓ | ✓ | warn |
 
 </div>
 

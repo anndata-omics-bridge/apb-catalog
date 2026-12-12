@@ -174,10 +174,14 @@ EXTRA = "DIA-NN/*,peptidoform_ion/var,-/Extra"
         ),
         (
             "key_locations",
-            "charge,peptidoform_ion/obsm,",
+            "charge,peptidoform_ion/obsm,optional",
             "CHECK constraint failed: location_pattern",
         ),
-        ("key_locations", "charm,peptidoform_ion/obs,", r"foreign key key_locations\(set, key\)"),
+        (
+            "key_locations",
+            "charm,peptidoform_ion/obs,optional",
+            r"foreign key key_locations\(set, key\)",
+        ),
         (
             "fields",
             "DIA-NN/*,peptidoform_ion/obs,-/Extra,group,Synthetic.,",

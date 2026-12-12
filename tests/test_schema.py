@@ -35,7 +35,7 @@ def test_the_packaged_and_toy_plugin_data_load_clean(caplog: pytest.LogCaptureFi
 
 def test_the_format_version_is_the_schemas() -> None:
     """The ``format`` view holds the tables' format version."""
-    assert catalog_version() == "0.35"
+    assert catalog_version() == "0.36"
 
 
 def _read(folder: Path, table: str) -> Rows:
@@ -164,7 +164,7 @@ BREAKS: list[tuple[str, str, Break, str]] = [
                 "set": "abundance_alpha",
                 "key": "nope",
                 "location": "protein/var",
-                "requirement": "",
+                "requirement": "optional",
             }
         ),
         r"foreign key key_locations\(set, key\) -> keys",
