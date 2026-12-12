@@ -58,9 +58,8 @@ A prefix before the key asks one set alone; `v:` asks the level's own names alon
 | --- | --- |
 | `a:` | `abundance_alpha` |
 | `c:` | `confidence_alpha` |
-| `pbe:` | `proteobench_entrapment_alpha` |
-| `pbf:` | `proteobench_fasta_alpha` |
-| `pbv:` | `proteobench_vendor_alpha` |
+| `pb:` | `proteobench` |
+| `apt:` | `alphapepttools` |
 | `rt:` | `chromatography_alpha` |
 | `apb:` | `apb_alpha` |
 | `annot:` | `obs_annotation_alpha` |
@@ -81,21 +80,21 @@ ion = DataCatalog(
     diann,
     "abundance_alpha",
     "confidence_alpha",
-    "proteobench_entrapment_alpha",
+    "proteobench",
     "chromatography_alpha",
     "apb_alpha",
 ).levels["peptidoform_ion"]
 
 ion.layers["c:q_value"].shape          # (4, 6)
 ion.layers.name("c:q_value")           # 'Q_Value'
-ion.layers.name("pbe:q_value")         # 'Q_Value'
+ion.layers.name("pb:q_value")          # 'Q_Value'
 ion.layers.name("a:intensity")         # 'Precursor_Quantity'
 ion.layers.name("rt:retention_time")   # 'RT'
 ion.var.name("c:library_q_value")      # 'Lib_Q_Value'
 ion.var.name("apb:peptidoform_ion")    # 'ProForma_ion'
 ```
 
-`confidence_alpha` and `proteobench_entrapment_alpha` both have the key `q_value`; `c:` and `pbe:` say which set answers. `v:` reads the vendor's field and never a key, so a vendor column named as a key, such as Sage's `q_value`, stays reachable:
+`confidence_alpha` and `proteobench` both have the key `q_value`; `c:` and `pb:` say which set answers. `v:` reads the vendor's field and never a key, so a vendor column named as a key, such as Sage's `q_value`, stays reachable:
 
 ```python
 ion.layers.name("q_value")             # 'Q_Value'

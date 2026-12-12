@@ -9,17 +9,31 @@ confidence_alpha,q_value,,The smallest false discovery rate at which this identi
 confidence_alpha,pep,,Posterior error probability: the probability that this single identification is wrong; lower is better.
 confidence_alpha,library_q_value,,"The q-value of the identification's spectral-library entry, built across all runs; lower is better."
 confidence_alpha,quantification_q_value,,"The smallest false discovery rate at which the signal quantified for this identification, such as its MS1 peak, is accepted as belonging to it; lower is better. In layers per run; in var across the whole experiment."
-proteobench_entrapment_alpha,q_value,,The smallest false discovery rate at which this identification is accepted; lower is better. In layers per run; in var across the whole experiment.
-proteobench_entrapment_alpha,library_q_value,,"The q-value of the identification's spectral-library entry, built across all runs; lower is better."
-proteobench_fasta_alpha,organisms,,"Sorted, ';'-joined organism mnemonics of the FASTA proteins containing the peptide, e.g. HUMAN;YEAST; they decide the feature's species."
-proteobench_fasta_alpha,contaminant_fasta,,A FASTA protein containing the peptide is a contaminant entry of the FASTA.
-proteobench_fasta_alpha,decoy,,The vendor marks the feature as a decoy; APB2 normalizes the mark to apb_Decoy. A vendor that marks no decoys has no row.
-proteobench_fasta_alpha,proteins,,The ';'-joined ids of the FASTA proteins containing the peptide.
-proteobench_vendor_alpha,organisms,,"Sorted, ';'-joined organism mnemonics of the proteins the vendor lists, found in the FASTA, e.g. HUMAN;YEAST; they decide the feature's species."
-proteobench_vendor_alpha,contaminant_fasta,,A protein the vendor lists is a contaminant entry of the FASTA.
-proteobench_vendor_alpha,contaminant_vendor,,The vendor marks the feature as a contaminant it flags or adds itself; APB2 normalizes the mark to apb_Contaminant. A vendor that marks no contaminants has no row.
-proteobench_vendor_alpha,decoy,,The vendor marks the feature as a decoy; APB2 normalizes the mark to apb_Decoy. A vendor that marks no decoys has no row.
-proteobench_vendor_alpha,proteins,,"The proteins the vendor lists for the feature, in the vendor's own column."
+proteobench,q_value,,The smallest false discovery rate at which this identification is accepted; lower is better. In layers per run; in var across the whole experiment.
+proteobench,library_q_value,,"The q-value of the identification's spectral-library entry, built across all runs; lower is better."
+proteobench,decoy,,The vendor marks the feature as a decoy; APB2 normalizes the mark to apb_Decoy. A vendor that marks no decoys has no row.
+proteobench,matched_proteins,,The ';'-joined ids of the FASTA proteins containing the peptide.
+proteobench,matched_organisms,,"Sorted, ';'-joined organism mnemonics of the FASTA proteins containing the peptide, e.g. HUMAN;YEAST; they decide the feature's species."
+proteobench,matched_contaminant,,A FASTA protein containing the peptide is a contaminant entry of the FASTA.
+proteobench,vendor_proteins,,"The proteins the vendor lists for the feature, in the vendor's own column."
+proteobench,vendor_organisms,,"Sorted, ';'-joined organism mnemonics of the proteins the vendor lists, found in the FASTA, e.g. HUMAN;YEAST; they decide the feature's species."
+proteobench,vendor_contaminant,,A protein the vendor lists is a contaminant entry of the FASTA.
+proteobench,marked_contaminant,,The vendor marks the feature as a contaminant it flags or adds itself; APB2 normalizes the mark to apb_Contaminant. A vendor that marks no contaminants has no row.
+alphapepttools,precursor_id,,"Unique identifier for each precursor, i.e. a physical ionized peptide species: the ProForma ion APB2 writes."
+alphapepttools,sequence,,Peptide amino-acid sequence without modification annotations (plain sequence of residues).
+alphapepttools,modified_sequence,,"Peptide sequence annotated with modification locations and standardized modification labels: ProForma, not alphabase's own notation."
+alphapepttools,charge,,Charge state of precursor.
+alphapepttools,mods,,List of modifications on the peptide in unimod standardization; only tools that write alphabase's own notation have rows.
+alphapepttools,mod_sites,,"Positions of the modifications listed in mods, in alphabase's own notation; only tools that write it have rows."
+alphapepttools,decoy,,Label indicating whether the matched sequence is a decoy (reverse/shuffled) entry used for FDR estimation. A vendor that marks no decoys has no row.
+alphapepttools,proteins,,Protein names (human readable format) of the matching protein group.
+alphapepttools,uniprot_ids,,Uniprot identifiers of the corresponding protein group.
+alphapepttools,rt,,"Retention time of the precursor (time when the precursor eluted during chromatography), as the tool reports it; alphabase converts to minutes. In layers per run; in var where the tool reports one per precursor."
+alphapepttools,rt_start,,"Start of the precursor's elution peak in retention time, as the tool reports it."
+alphapepttools,rt_stop,,"End of the precursor's elution peak in retention time, as the tool reports it."
+alphapepttools,fdr,,False discovery rate (FDR) or q-value associated with the PSM: the precursor's q-value in each run.
+alphapepttools,fdr1_search1,,"Global precursor q-value across the whole experiment, as DIA-NN's Global.Q.Value."
+alphapepttools,fdr1_search2,,"Spectral-library precursor q-value, as DIA-NN's Lib.Q.Value."
 apb_alpha,peptide,MS:1000888,"The plain amino-acid sequence: ProForma_peptide (PSI-MS MS:1000888, stripped peptide sequence)."
 apb_alpha,peptidoform,MS:1003169,"The sequence with its modifications in ProForma notation: ProForma_peptidoform (PSI-MS MS:1003169, proforma peptidoform sequence)."
 apb_alpha,peptidoform_unlocalized,,"The sequence with modifications whose positions the vendor does not report, as ProForma unknown-position groups: ProForma_peptidoform_unlocalized, which MaxQuant's peptidoform level writes instead of ProForma_peptidoform."

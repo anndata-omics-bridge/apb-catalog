@@ -7,16 +7,15 @@ Every packaged set, generated from `src/apb_catalog/data/` by `make docs-tables`
 | Set | Holds | Used by | Entries |
 | --- | --- | --- | --- |
 | [`abundance_alpha`](#abundance_alpha) | What each layer an APB2 rule marks abundance measures, and whether the software normalizes it across runs. | apb-proteobench: modules that ask for an abundance normalization, such as dia_plasma | 45 |
+| [`alphapepttools`](#alphapepttools) | The AlphaPeptTools export's columns under alphabase's names, so alphapepttools reads them with var_columns. | apb-export: the AlphaPeptTools target's precursor columns and layers | 140 |
 | [`apb_alpha`](#apb_alpha) | The fields apb2 convert writes for every vendor, asked for by kind: ProForma identifiers, decoy and contaminant flags and role columns. | apb-export: export rules ask for APB's own columns by kind | 174 |
 | [`chromatography_alpha`](#chromatography_alpha) | Retention times, elution-peak bounds and peak widths, with the unit the software reports them in. | apb-export: QPX feature retention times in seconds for pMultiQC | 58 |
-| [`confidence_alpha`](#confidence_alpha) | How likely each identification, or the signal quantified for it, is correct: PEP and q-values per run and per feature. | apb-aggregate: confidence-weighted rollups rlm_confidence_case and rlm_confidence_precision<br>apb-export: the prolfqua target's qValue, pg_qValue and pg_qValue_experiment layers | 26 |
+| [`confidence_alpha`](#confidence_alpha) | How likely each identification, or the signal quantified for it, is correct: PEP and q-values per run and per feature. | apb-aggregate: confidence-weighted rollups rlm_confidence_case and rlm_confidence_precision<br>apb-export: the prolfqua target's qValue, pg_qValue and pg_qValue_experiment layers and the msmu target's q_value layer | 26 |
 | [`fasta_peptides_alpha`](#fasta_peptides_alpha) | apb-fasta's peptide verification, asked for by kind, once apb-fasta verify-peptides has run on the result. | apb-export: the FASTA columns of its prolfqua, exploreDE, AlphaPeptTools and QFeatures exports and its contaminant flag<br>apb-aggregate: the proteotypic filter<br>apb-proteobench: species and contaminants | 28 |
 | [`fasta_proteins_alpha`](#fasta_proteins_alpha) | apb-fasta's protein annotation, asked for by kind, once apb-fasta merge-annotations has run on the result. | apb-export: gene names, descriptions and organisms in its Perseus, exploreDE and ProteoPy exports, protein and ion level | 8 |
 | [`identity_alpha`](#identity_alpha) | Each feature's vendor sequence, modifications and charge, so an export or a comparison reads the vendor's value instead of parsing ProForma. | apb-export: the MSstats, msmu and QPX targets' precursor charge | 62 |
 | [`obs_annotation_alpha`](#obs_annotation_alpha) | Each run's group and subject, whichever sample table supplied them. | apb-export: export rules ask for sample groups and subjects | 7 |
-| [`proteobench_entrapment_alpha`](#proteobench_entrapment_alpha) | The precursor q-values ProteoBench's entrapment scoring ranks by, each key in each location its own score. | apb-proteobench: EntrapmentAnalyzer and run entrapment<br>apb-export: the msmu target's q_value layer and the prolfqua target's qValue fallback | 7 |
-| [`proteobench_fasta_alpha`](#proteobench_fasta_alpha) | Species, contaminants, decoys and proteins for ProteoBench scoring from the FASTA proteins containing each peptide. | apb-proteobench: run quant --proteins matched, scoring variant A | 17 |
-| [`proteobench_vendor_alpha`](#proteobench_vendor_alpha) | Species, contaminants, decoys and proteins for ProteoBench scoring as the vendor reports them, as original ProteoBench decides. | apb-proteobench: run quant --proteins vendor, scoring variant B | 42 |
+| [`proteobench`](#proteobench) | What ProteoBench scoring reads, in its terms: entrapment q-values, and species, contaminants, decoys and proteins for both protein sources. | apb-proteobench: run entrapment, and run quant --proteins matched (scoring variant A) or --proteins vendor (scoring variant B) | 55 |
 
 <!-- end of generated block: sets -->
 
@@ -217,6 +216,287 @@ How to read a set:
 | layers | MaxQuant | 1.5, 1.6, 2.x | `iBAQ` | protein |
 
 <!-- end of generated block: abundance_alpha -->
+
+## `alphapepttools`
+
+- The AlphaPeptTools export's precursor columns and layers under alphabase's names (`PsmDfCols` in alphabase's [keys.py](https://github.com/MannLabs/alphabase/blob/bbdc94446b5fa5c8ecbc0b91656051acf249eb5a/alphabase/psm_reader/keys.py)); alphapepttools reads them into `var` with `var_columns`
+- Every key renames the fields an existing key catalogs; no vendor column is mapped here first
+- `modified_sequence` is ProForma, not alphabase's own notation; `mods` and `mod_sites` have rows only for AlphaDIA, which writes alphabase's notation
+- Retention times as the tool reports them; alphabase converts to minutes
+- No key yet for `score`, `mobility`, `ccs`, `precursor_mz`, `scan_num`, `rt_norm` or `genes`: none of the general sets catalogs them
+
+<!-- generated by scripts/coverage_tables.py: alphapepttools -->
+
+### Keys
+
+| Key | PSI-MS | Definition |
+| --- | --- | --- |
+| `precursor_id` |  | Unique identifier for each precursor, i.e. a physical ionized peptide species: the ProForma ion APB2 writes. |
+| `sequence` |  | Peptide amino-acid sequence without modification annotations (plain sequence of residues). |
+| `modified_sequence` |  | Peptide sequence annotated with modification locations and standardized modification labels: ProForma, not alphabase's own notation. |
+| `charge` |  | Charge state of precursor. |
+| `mods` |  | List of modifications on the peptide in unimod standardization; only tools that write alphabase's own notation have rows. |
+| `mod_sites` |  | Positions of the modifications listed in mods, in alphabase's own notation; only tools that write it have rows. |
+| `decoy` |  | Label indicating whether the matched sequence is a decoy (reverse/shuffled) entry used for FDR estimation. A vendor that marks no decoys has no row. |
+| `proteins` |  | Protein names (human readable format) of the matching protein group. |
+| `uniprot_ids` |  | Uniprot identifiers of the corresponding protein group. |
+| `rt` |  | Retention time of the precursor (time when the precursor eluted during chromatography), as the tool reports it; alphabase converts to minutes. In layers per run; in var where the tool reports one per precursor. |
+| `rt_start` |  | Start of the precursor's elution peak in retention time, as the tool reports it. |
+| `rt_stop` |  | End of the precursor's elution peak in retention time, as the tool reports it. |
+| `fdr` |  | False discovery rate (FDR) or q-value associated with the PSM: the precursor's q-value in each run. |
+| `fdr1_search1` |  | Global precursor q-value across the whole experiment, as DIA-NN's Global.Q.Value. |
+| `fdr1_search2` |  | Spectral-library precursor q-value, as DIA-NN's Lib.Q.Value. |
+
+### Coverage
+
+**peptidoform_ion**
+
+<div class="coverage-matrix" markdown>
+
+| Software | Version | `rt` (layers) | `rt_start` (layers) | `rt_stop` (layers) | `fdr` (layers) | `precursor_id` (var) | `sequence` (var) | `modified_sequence` (var) | `charge` (var) | `mods` (var) | `mod_sites` (var) | `decoy` (var) | `proteins` (var) | `uniprot_ids` (var) | `rt` (var) | `fdr1_search1` (var) | `fdr1_search2` (var) |
+| --- | --- | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| AlphaDIA | 1.10 | · | · | · | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | · |
+| AlphaDIA | 1.12 | ✓ | · | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | · |
+| AlphaDIA | 2.x | ✓ | · | · | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | · |
+| AlphaPept | 0.5 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · |
+| DIA-NN | 1.0–1.7 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | ✓ | ✓ |
+| DIA-NN | 1.8–1.9 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | ✓ | ✓ |
+| DIA-NN | 2.x | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | ✓ | ✓ |
+| FragPipe | 22–23 | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | · | ✓ | · | · | · |
+| i2MassChroQ | 1.x | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | ✓ | · | · | · |
+| MaxQuant | 1.5, 1.6, 2.x | ✓ | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · |
+| MetaMorpheus | 1.x | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · |
+| MSAngel | 2.x | ✓ | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | ✓ | ✓ | ✓ | · | · |
+| pb_custom | any | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | ✓ | · | · | · |
+| PEAKS | 13 | ✓ | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | ✓ | ✓ | · | · |
+| ProlineStudio | 2.x | ✓ | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | ✓ | ✓ | ✓ | · | · |
+| quantms | 1.x | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · |
+| Sage | 0.x | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | · | ✓ | · | · | · |
+| Spectronaut | 15 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · |
+| Spectronaut | 19–20 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · |
+| Spectronaut | 21 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | ✓ |
+| WOMBAT-P | 0.9.11 | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | ✓ | ✓ | · | · | · |
+
+</div>
+
+### Fields
+
+**`precursor_id`**
+
+| Slot | Source | Versions | APB field | Levels |
+| --- | --- | --- | --- | --- |
+| var | AlphaDIA | 1.10, 1.12, 2.x | `ProForma_ion` | peptidoform_ion |
+|  | AlphaPept | 0.5 | `ProForma_ion` | peptidoform_ion |
+|  | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `ProForma_ion` | peptidoform_ion |
+|  | FragPipe | 22–23 | `ProForma_ion` | peptidoform_ion |
+|  | i2MassChroQ | 1.x | `ProForma_ion` | peptidoform_ion |
+|  | MaxQuant | 1.5, 1.6, 2.x | `ProForma_ion` | peptidoform_ion |
+|  | MetaMorpheus | 1.x | `ProForma_ion` | peptidoform_ion |
+|  | MSAngel | 2.x | `ProForma_ion` | peptidoform_ion |
+|  | pb_custom | any | `ProForma_ion` | peptidoform_ion |
+|  | PEAKS | 13 | `ProForma_ion` | peptidoform_ion |
+|  | ProlineStudio | 2.x | `ProForma_ion` | peptidoform_ion |
+|  | quantms | 1.x | `ProForma_ion` | peptidoform_ion |
+|  | Sage | 0.x | `ProForma_ion` | peptidoform_ion |
+|  | Spectronaut | 15, 19–20, 21 | `ProForma_ion` | peptidoform_ion |
+|  | WOMBAT-P | 0.9.11 | `ProForma_ion` | peptidoform_ion |
+
+**`sequence`**
+
+| Slot | Source | Versions | APB field | Levels |
+| --- | --- | --- | --- | --- |
+| var | AlphaDIA | 1.10, 1.12, 2.x | `ProForma_peptide` | peptidoform_ion |
+|  | AlphaPept | 0.5 | `ProForma_peptide` | peptidoform_ion |
+|  | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `ProForma_peptide` | peptidoform_ion |
+|  | FragPipe | 22–23 | `ProForma_peptide` | peptidoform_ion |
+|  | i2MassChroQ | 1.x | `ProForma_peptide` | peptidoform_ion |
+|  | MaxQuant | 1.5, 1.6, 2.x | `ProForma_peptide` | peptidoform_ion |
+|  | MetaMorpheus | 1.x | `ProForma_peptide` | peptidoform_ion |
+|  | MSAngel | 2.x | `ProForma_peptide` | peptidoform_ion |
+|  | pb_custom | any | `ProForma_peptide` | peptidoform_ion |
+|  | PEAKS | 13 | `ProForma_peptide` | peptidoform_ion |
+|  | ProlineStudio | 2.x | `ProForma_peptide` | peptidoform_ion |
+|  | quantms | 1.x | `ProForma_peptide` | peptidoform_ion |
+|  | Sage | 0.x | `ProForma_peptide` | peptidoform_ion |
+|  | Spectronaut | 15, 19–20, 21 | `ProForma_peptide` | peptidoform_ion |
+|  | WOMBAT-P | 0.9.11 | `ProForma_peptide` | peptidoform_ion |
+
+**`modified_sequence`**
+
+| Slot | Source | Versions | APB field | Levels |
+| --- | --- | --- | --- | --- |
+| var | AlphaDIA | 1.10, 1.12, 2.x | `ProForma_peptidoform` | peptidoform_ion |
+|  | AlphaPept | 0.5 | `ProForma_peptidoform` | peptidoform_ion |
+|  | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `ProForma_peptidoform` | peptidoform_ion |
+|  | FragPipe | 22–23 | `ProForma_peptidoform` | peptidoform_ion |
+|  | i2MassChroQ | 1.x | `ProForma_peptidoform` | peptidoform_ion |
+|  | MaxQuant | 1.5, 1.6, 2.x | `ProForma_peptidoform` | peptidoform_ion |
+|  | MetaMorpheus | 1.x | `ProForma_peptidoform` | peptidoform_ion |
+|  | MSAngel | 2.x | `ProForma_peptidoform` | peptidoform_ion |
+|  | pb_custom | any | `ProForma_peptidoform` | peptidoform_ion |
+|  | PEAKS | 13 | `ProForma_peptidoform` | peptidoform_ion |
+|  | ProlineStudio | 2.x | `ProForma_peptidoform` | peptidoform_ion |
+|  | quantms | 1.x | `ProForma_peptidoform` | peptidoform_ion |
+|  | Sage | 0.x | `ProForma_peptidoform` | peptidoform_ion |
+|  | Spectronaut | 15, 19–20, 21 | `ProForma_peptidoform` | peptidoform_ion |
+|  | WOMBAT-P | 0.9.11 | `ProForma_peptidoform` | peptidoform_ion |
+
+**`charge`**
+
+| Slot | Source | Versions | APB field | Levels |
+| --- | --- | --- | --- | --- |
+| var | AlphaDIA | 1.10 | `charge` | peptidoform_ion |
+|  | AlphaDIA | 1.12 | `charge` | peptidoform_ion |
+|  | AlphaDIA | 2.x | `precursor_charge` | peptidoform_ion |
+|  | AlphaPept | 0.5 | `charge` | peptidoform_ion |
+|  | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `Precursor_Charge` | peptidoform_ion |
+|  | FragPipe | 22–23 | `Charge` | peptidoform_ion |
+|  | i2MassChroQ | 1.x | `charge` | peptidoform_ion |
+|  | MaxQuant | 1.5, 1.6, 2.x | `Charge` | peptidoform_ion |
+|  | MetaMorpheus | 1.x | `Precursor_Charge` | peptidoform_ion |
+|  | MSAngel | 2.x | `master_quant_peptide_ion_charge` | peptidoform_ion |
+|  | pb_custom | any | `Charge` | peptidoform_ion |
+|  | PEAKS | 13 | `z` | peptidoform_ion |
+|  | ProlineStudio | 2.x | `master_quant_peptide_ion_charge` | peptidoform_ion |
+|  | quantms | 1.x | `PrecursorCharge` | peptidoform_ion |
+|  | Sage | 0.x | `charge` | peptidoform_ion |
+|  | Spectronaut | 15, 19–20, 21 | `FG_Charge` | peptidoform_ion |
+|  | WOMBAT-P | 0.9.11 | `charge` | peptidoform_ion |
+
+**`mods`**
+
+| Slot | Source | Versions | APB field | Levels |
+| --- | --- | --- | --- | --- |
+| var | AlphaDIA | 1.10 | `mods` | peptidoform_ion |
+|  | AlphaDIA | 1.12 | `mods` | peptidoform_ion |
+|  | AlphaDIA | 2.x | `precursor_mods` | peptidoform_ion |
+
+**`mod_sites`**
+
+| Slot | Source | Versions | APB field | Levels |
+| --- | --- | --- | --- | --- |
+| var | AlphaDIA | 1.10 | `mod_sites` | peptidoform_ion |
+|  | AlphaDIA | 1.12 | `mod_sites` | peptidoform_ion |
+|  | AlphaDIA | 2.x | `precursor_mod_sites` | peptidoform_ion |
+
+**`decoy`**
+
+| Slot | Source | Versions | APB field | Levels |
+| --- | --- | --- | --- | --- |
+| var | AlphaDIA | 1.10, 1.12, 2.x | `apb_Decoy` | peptidoform_ion |
+|  | AlphaPept | 0.5 | `apb_Decoy` | peptidoform_ion |
+|  | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `apb_Decoy` | peptidoform_ion |
+|  | FragPipe | 22–23 | `apb_Decoy` | peptidoform_ion |
+|  | MaxQuant | 1.5, 1.6, 2.x | `apb_Decoy` | peptidoform_ion |
+|  | MetaMorpheus | 1.x | `apb_Decoy` | peptidoform_ion |
+|  | quantms | 1.x | `apb_Decoy` | peptidoform_ion |
+|  | Sage | 0.x | `apb_Decoy` | peptidoform_ion |
+|  | Spectronaut | 15, 19–20, 21 | `apb_Decoy` | peptidoform_ion |
+
+**`proteins`**
+
+| Slot | Source | Versions | APB field | Levels |
+| --- | --- | --- | --- | --- |
+| var | AlphaDIA | 1.10 | `genes` | peptidoform_ion |
+|  | AlphaDIA | 1.12 | `pg` | peptidoform_ion |
+|  | AlphaDIA | 2.x | `pg_name` | peptidoform_ion |
+|  | AlphaPept | 0.5 | `protein_group` | peptidoform_ion |
+|  | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `Protein_Group` | peptidoform_ion |
+|  | MaxQuant | 1.5, 1.6, 2.x | `Protein_IDs` | peptidoform_ion |
+|  | MetaMorpheus | 1.x | `Protein_Group` | peptidoform_ion |
+|  | MSAngel | 2.x | `samesets_accessions` | peptidoform_ion |
+|  | ProlineStudio | 2.x | `samesets_accessions` | peptidoform_ion |
+|  | quantms | 1.x | `ProteinName` | peptidoform_ion |
+|  | Spectronaut | 15, 19–20, 21 | `PG_ProteinGroups` | peptidoform_ion |
+|  | WOMBAT-P | 0.9.11 | `protein_group` | peptidoform_ion |
+
+**`uniprot_ids`**
+
+| Slot | Source | Versions | APB field | Levels |
+| --- | --- | --- | --- | --- |
+| var | AlphaDIA | 1.10 | `genes` | peptidoform_ion |
+|  | AlphaDIA | 1.12 | `proteins` | peptidoform_ion |
+|  | AlphaDIA | 2.x | `pg_proteins` | peptidoform_ion |
+|  | AlphaPept | 0.5 | `protein_group` | peptidoform_ion |
+|  | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `Protein_Ids` | peptidoform_ion |
+|  | FragPipe | 22–23 | `Protein` | peptidoform_ion |
+|  | i2MassChroQ | 1.x | `proteins` | peptidoform_ion |
+|  | MaxQuant | 1.5, 1.6, 2.x | `Proteins` | peptidoform_ion |
+|  | MetaMorpheus | 1.x | `Protein_Group` | peptidoform_ion |
+|  | MSAngel | 2.x | `Proteins` | peptidoform_ion |
+|  | pb_custom | any | `Proteins` | peptidoform_ion |
+|  | PEAKS | 13 | `Accession` | peptidoform_ion |
+|  | ProlineStudio | 2.x | `Proteins` | peptidoform_ion |
+|  | quantms | 1.x | `ProteinName` | peptidoform_ion |
+|  | Sage | 0.x | `proteins` | peptidoform_ion |
+|  | Spectronaut | 15 | `PG_ProteinGroups` | peptidoform_ion |
+|  | Spectronaut | 19–20 | `PG_ProteinAccessions` | peptidoform_ion |
+|  | Spectronaut | 21 | `PG_ProteinAccessions` | peptidoform_ion |
+|  | WOMBAT-P | 0.9.11 | `protein_group` | peptidoform_ion |
+
+**`rt`**
+
+| Slot | Source | Versions | APB field | Levels |
+| --- | --- | --- | --- | --- |
+| layers | AlphaDIA | 1.12 | `rt_observed` | peptidoform_ion |
+|  | AlphaDIA | 2.x | `precursor_rt_observed` | peptidoform_ion |
+|  | AlphaPept | 0.5 | `rt` | peptidoform_ion |
+|  | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `RT` | peptidoform_ion |
+|  | FragPipe | 22–23 | `Apex_Retention_Time` | peptidoform_ion |
+|  | MaxQuant | 1.5, 1.6, 2.x | `Retention_time` | peptidoform_ion |
+|  | MetaMorpheus | 1.x | `Peak_RT_Apex` | peptidoform_ion |
+|  | MSAngel | 2.x | `elution_time` | peptidoform_ion |
+|  | PEAKS | 13 | `RT_mean` | peptidoform_ion |
+|  | ProlineStudio | 2.x | `elution_time` | peptidoform_ion |
+|  | Spectronaut | 15, 19–20, 21 | `EG_ApexRT` | peptidoform_ion |
+| var | MSAngel | 2.x | `master_elution_time` | peptidoform_ion |
+|  | PEAKS | 13 | `RT_mean` | peptidoform_ion |
+|  | ProlineStudio | 2.x | `master_elution_time` | peptidoform_ion |
+
+**`rt_start`**
+
+| Slot | Source | Versions | APB field | Levels |
+| --- | --- | --- | --- | --- |
+| layers | AlphaPept | 0.5 | `rt_start` | peptidoform_ion |
+|  | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `RT_Start` | peptidoform_ion |
+|  | FragPipe | 22–23 | `Retention_Time_Start` | peptidoform_ion |
+|  | MetaMorpheus | 1.x | `Peak_RT_Start` | peptidoform_ion |
+|  | Spectronaut | 15, 19–20, 21 | `EG_StartRT` | peptidoform_ion |
+
+**`rt_stop`**
+
+| Slot | Source | Versions | APB field | Levels |
+| --- | --- | --- | --- | --- |
+| layers | AlphaPept | 0.5 | `rt_end` | peptidoform_ion |
+|  | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `RT_Stop` | peptidoform_ion |
+|  | FragPipe | 22–23 | `Retention_Time_End` | peptidoform_ion |
+|  | MetaMorpheus | 1.x | `Peak_RT_End` | peptidoform_ion |
+|  | Spectronaut | 15, 19–20, 21 | `EG_EndRT` | peptidoform_ion |
+
+**`fdr`**
+
+| Slot | Source | Versions | APB field | Levels |
+| --- | --- | --- | --- | --- |
+| layers | AlphaDIA | 1.12 | `qval` | peptidoform_ion |
+|  | AlphaDIA | 2.x | `precursor_qval` | peptidoform_ion |
+|  | AlphaPept | 0.5 | `q_value` | peptidoform_ion |
+|  | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `Q_Value` | peptidoform_ion |
+|  | Spectronaut | 15, 19–20, 21 | `EG_Qvalue` | peptidoform_ion |
+
+**`fdr1_search1`**
+
+| Slot | Source | Versions | APB field | Levels |
+| --- | --- | --- | --- | --- |
+| var | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `Global_Q_Value` | peptidoform_ion |
+
+**`fdr1_search2`**
+
+| Slot | Source | Versions | APB field | Levels |
+| --- | --- | --- | --- | --- |
+| var | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `Lib_Q_Value` | peptidoform_ion |
+|  | Spectronaut | 21 | `EG_LibraryQvalue` | peptidoform_ion |
+
+<!-- end of generated block: alphapepttools -->
 
 ## `apb_alpha`
 
@@ -1137,12 +1417,15 @@ How to read a set:
 
 <!-- end of generated block: obs_annotation_alpha -->
 
-## `proteobench_entrapment_alpha`
+## `proteobench`
 
-- Each q-value is its own key, so the scorer can score every one a result offers
-- Only the vendors ProteoBench's entrapment module accepts carry entries
+- What ProteoBench scoring reads, in its terms: entrapment q-values, and species, contaminants, decoys and proteins for both protein sources
+- Entrapment: each q-value is its own key, so the scorer can score every one a result offers; only the vendors ProteoBench's entrapment module accepts carry entries
+- `matched_` keys, for `--proteins matched`: the FASTA proteins containing each peptide decide species and contaminants
+- `vendor_` keys, for `--proteins vendor`: the proteins the vendor lists decide, as original ProteoBench does; the scorer ORs `vendor_contaminant` with `marked_contaminant`, the vendor's own mark
+- `decoy` and `marked_contaminant` rows only for vendors whose rule reads that mark; a vendor without a row marks none
 
-<!-- generated by scripts/coverage_tables.py: proteobench_entrapment_alpha -->
+<!-- generated by scripts/coverage_tables.py: proteobench -->
 
 ### Keys
 
@@ -1150,36 +1433,56 @@ How to read a set:
 | --- | --- | --- |
 | `q_value` |  | The smallest false discovery rate at which this identification is accepted; lower is better. In layers per run; in var across the whole experiment. |
 | `library_q_value` |  | The q-value of the identification's spectral-library entry, built across all runs; lower is better. |
+| `decoy` |  | The vendor marks the feature as a decoy; APB2 normalizes the mark to apb_Decoy. A vendor that marks no decoys has no row. |
+| `matched_proteins` |  | The ';'-joined ids of the FASTA proteins containing the peptide. |
+| `matched_organisms` |  | Sorted, ';'-joined organism mnemonics of the FASTA proteins containing the peptide, e.g. HUMAN;YEAST; they decide the feature's species. |
+| `matched_contaminant` |  | A FASTA protein containing the peptide is a contaminant entry of the FASTA. |
+| `vendor_proteins` |  | The proteins the vendor lists for the feature, in the vendor's own column. |
+| `vendor_organisms` |  | Sorted, ';'-joined organism mnemonics of the proteins the vendor lists, found in the FASTA, e.g. HUMAN;YEAST; they decide the feature's species. |
+| `vendor_contaminant` |  | A protein the vendor lists is a contaminant entry of the FASTA. |
+| `marked_contaminant` |  | The vendor marks the feature as a contaminant it flags or adds itself; APB2 normalizes the mark to apb_Contaminant. A vendor that marks no contaminants has no row. |
 
 ### Coverage
+
+**peptidoform**, all `var`
+
+<div class="coverage-matrix" markdown>
+
+| Software | Version | `decoy` | `vendor_proteins` | `marked_contaminant` |
+| --- | --- | :-: | :-: | :-: |
+| MaxQuant | 1.5, 1.6, 2.x | ✓ | ✓ | ✓ |
+| Sage | 0.x | ✓ | ✓ | · |
+| WOMBAT-P | 0.9.11 | · | ✓ | ✓ |
+
+</div>
 
 **peptidoform_ion**
 
 <div class="coverage-matrix" markdown>
 
-| Software | Version | `q_value` (layers) | `q_value` (var) | `library_q_value` (var) |
-| --- | --- | :-: | :-: | :-: |
-| AlphaDIA | 1.10 | · | · | · |
-| AlphaDIA | 1.12 | ✓ | · | · |
-| AlphaDIA | 2.x | ✓ | · | · |
-| AlphaPept | 0.5 | · | · | · |
-| DIA-NN | 1.0–1.7 | ✓ | ✓ | ✓ |
-| DIA-NN | 1.8–1.9 | ✓ | ✓ | ✓ |
-| DIA-NN | 2.x | ✓ | ✓ | ✓ |
-| FragPipe | 22–23 | · | · | · |
-| i2MassChroQ | 1.x | · | · | · |
-| MaxQuant | 1.5, 1.6, 2.x | · | · | · |
-| MetaMorpheus | 1.x | · | · | · |
-| MSAngel | 2.x | · | · | · |
-| pb_custom | any | · | · | · |
-| PEAKS | 13 | · | · | · |
-| ProlineStudio | 2.x | · | · | · |
-| quantms | 1.x | · | · | · |
-| Sage | 0.x | · | · | · |
-| Spectronaut | 15 | ✓ | · | · |
-| Spectronaut | 19–20 | ✓ | · | · |
-| Spectronaut | 21 | ✓ | · | ✓ |
-| WOMBAT-P | 0.9.11 | · | · | · |
+| Software | Version | `q_value` (layers) | `q_value` (var) | `library_q_value` (var) | `decoy` (var) | `vendor_proteins` (var) | `marked_contaminant` (var) |
+| --- | --- | :-: | :-: | :-: | :-: | :-: | :-: |
+| AlphaDIA | 1.10 | · | · | · | ✓ | ✓ | · |
+| AlphaDIA | 1.12 | ✓ | · | · | ✓ | ✓ | · |
+| AlphaDIA | 2.x | ✓ | · | · | ✓ | ✓ | · |
+| AlphaPept | 0.5 | · | · | · | ✓ | ✓ | · |
+| DIA-NN | 1.0–1.7 | ✓ | ✓ | ✓ | ✓ | ✓ | · |
+| DIA-NN | 1.8–1.9 | ✓ | ✓ | ✓ | ✓ | ✓ | · |
+| DIA-NN | 2.x | ✓ | ✓ | ✓ | ✓ | ✓ | · |
+| FragPipe | 22–23 | · | · | · | ✓ | ✓ | ✓ |
+| i2MassChroQ | 1.x | · | · | · | · | ✓ | · |
+| MaxQuant | 1.5, 1.6, 2.x | · | · | · | ✓ | ✓ | ✓ |
+| MetaMorpheus | 1.x | · | · | · | ✓ | ✓ | · |
+| MSAngel | 2.x | · | · | · | · | ✓ | · |
+| pb_custom | any | · | · | · | · | ✓ | · |
+| PEAKS | 13 | · | · | · | · | ✓ | · |
+| ProlineStudio | 2.x | · | · | · | · | ✓ | · |
+| quantms | 1.x | · | · | · | ✓ | ✓ | · |
+| Sage | 0.x | · | · | · | ✓ | ✓ | · |
+| Spectronaut | 15 | ✓ | · | · | ✓ | ✓ | · |
+| Spectronaut | 19–20 | ✓ | · | · | ✓ | ✓ | · |
+| Spectronaut | 21 | ✓ | · | ✓ | ✓ | ✓ | · |
+| WOMBAT-P | 0.9.11 | · | · | · | · | ✓ | ✓ |
 
 </div>
 
@@ -1202,76 +1505,6 @@ How to read a set:
 | var | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `Lib_Q_Value` | peptidoform_ion |
 |  | Spectronaut | 21 | `EG_LibraryQvalue` | peptidoform_ion |
 
-<!-- end of generated block: proteobench_entrapment_alpha -->
-
-## `proteobench_fasta_alpha`
-
-- What ProteoBench scoring reads with `--proteins matched`: the FASTA proteins containing each peptide decide species and contaminants
-- Same keys as `proteobench_vendor_alpha`, pointing at apb-fasta's matched columns; no `contaminant_vendor`
-- `decoy` rows only for vendors whose rule reads a decoy mark; a vendor without a row marks none
-
-<!-- generated by scripts/coverage_tables.py: proteobench_fasta_alpha -->
-
-### Keys
-
-| Key | PSI-MS | Definition |
-| --- | --- | --- |
-| `organisms` |  | Sorted, ';'-joined organism mnemonics of the FASTA proteins containing the peptide, e.g. HUMAN;YEAST; they decide the feature's species. |
-| `contaminant_fasta` |  | A FASTA protein containing the peptide is a contaminant entry of the FASTA. |
-| `decoy` |  | The vendor marks the feature as a decoy; APB2 normalizes the mark to apb_Decoy. A vendor that marks no decoys has no row. |
-| `proteins` |  | The ';'-joined ids of the FASTA proteins containing the peptide. |
-
-### Coverage
-
-**peptidoform**, all `var`
-
-<div class="coverage-matrix" markdown>
-
-| Software | Version | `decoy` |
-| --- | --- | :-: |
-| MaxQuant | 1.5, 1.6, 2.x | ✓ |
-| Sage | 0.x | ✓ |
-
-</div>
-
-**peptidoform_ion**, all `var`
-
-<div class="coverage-matrix" markdown>
-
-| Software | Version | `decoy` |
-| --- | --- | :-: |
-| AlphaDIA | 1.10 | ✓ |
-| AlphaDIA | 1.12 | ✓ |
-| AlphaDIA | 2.x | ✓ |
-| AlphaPept | 0.5 | ✓ |
-| DIA-NN | 1.0–1.7 | ✓ |
-| DIA-NN | 1.8–1.9 | ✓ |
-| DIA-NN | 2.x | ✓ |
-| FragPipe | 22–23 | ✓ |
-| MaxQuant | 1.5, 1.6, 2.x | ✓ |
-| MetaMorpheus | 1.x | ✓ |
-| quantms | 1.x | ✓ |
-| Sage | 0.x | ✓ |
-| Spectronaut | 15 | ✓ |
-| Spectronaut | 19–20 | ✓ |
-| Spectronaut | 21 | ✓ |
-
-</div>
-
-### Fields
-
-**`organisms`**
-
-| Slot | Source | Versions | APB field | Levels |
-| --- | --- | --- | --- | --- |
-| varm | apb-fasta | after `apb-fasta verify-peptides` | `fasta_validation.fasta_matching_organisms` | peptidoform, peptidoform_ion |
-
-**`contaminant_fasta`**
-
-| Slot | Source | Versions | APB field | Levels |
-| --- | --- | --- | --- | --- |
-| varm | apb-fasta | after `apb-fasta verify-peptides` | `fasta_validation.fasta_matches_contaminant` | peptidoform, peptidoform_ion |
-
 **`decoy`**
 
 | Slot | Source | Versions | APB field | Levels |
@@ -1286,113 +1519,25 @@ How to read a set:
 |  | Sage | 0.x | `apb_Decoy` | peptidoform, peptidoform_ion |
 |  | Spectronaut | 15, 19–20, 21 | `apb_Decoy` | peptidoform_ion |
 
-**`proteins`**
+**`matched_proteins`**
 
 | Slot | Source | Versions | APB field | Levels |
 | --- | --- | --- | --- | --- |
 | varm | apb-fasta | after `apb-fasta verify-peptides` | `fasta_validation.fasta_matching_protein_ids` | peptidoform, peptidoform_ion |
 
-<!-- end of generated block: proteobench_fasta_alpha -->
-
-## `proteobench_vendor_alpha`
-
-- What ProteoBench scoring reads with `--proteins vendor`: the proteins the vendor lists decide species and contaminants, as original ProteoBench does
-- Two contaminant keys, ORed by the scorer: `contaminant_fasta` (a listed protein is a FASTA contaminant entry) and `contaminant_vendor` (the vendor's own mark)
-- `decoy` and `contaminant_vendor` rows only for vendors whose rule reads that mark; a vendor without a row marks none
-
-<!-- generated by scripts/coverage_tables.py: proteobench_vendor_alpha -->
-
-### Keys
-
-| Key | PSI-MS | Definition |
-| --- | --- | --- |
-| `organisms` |  | Sorted, ';'-joined organism mnemonics of the proteins the vendor lists, found in the FASTA, e.g. HUMAN;YEAST; they decide the feature's species. |
-| `contaminant_fasta` |  | A protein the vendor lists is a contaminant entry of the FASTA. |
-| `contaminant_vendor` |  | The vendor marks the feature as a contaminant it flags or adds itself; APB2 normalizes the mark to apb_Contaminant. A vendor that marks no contaminants has no row. |
-| `decoy` |  | The vendor marks the feature as a decoy; APB2 normalizes the mark to apb_Decoy. A vendor that marks no decoys has no row. |
-| `proteins` |  | The proteins the vendor lists for the feature, in the vendor's own column. |
-
-### Coverage
-
-**peptidoform**, all `var`
-
-<div class="coverage-matrix" markdown>
-
-| Software | Version | `contaminant_vendor` | `decoy` | `proteins` |
-| --- | --- | :-: | :-: | :-: |
-| MaxQuant | 1.5, 1.6, 2.x | ✓ | ✓ | ✓ |
-| Sage | 0.x | · | ✓ | ✓ |
-| WOMBAT-P | 0.9.11 | ✓ | · | ✓ |
-
-</div>
-
-**peptidoform_ion**, all `var`
-
-<div class="coverage-matrix" markdown>
-
-| Software | Version | `contaminant_vendor` | `decoy` | `proteins` |
-| --- | --- | :-: | :-: | :-: |
-| AlphaDIA | 1.10 | · | ✓ | ✓ |
-| AlphaDIA | 1.12 | · | ✓ | ✓ |
-| AlphaDIA | 2.x | · | ✓ | ✓ |
-| AlphaPept | 0.5 | · | ✓ | ✓ |
-| DIA-NN | 1.0–1.7 | · | ✓ | ✓ |
-| DIA-NN | 1.8–1.9 | · | ✓ | ✓ |
-| DIA-NN | 2.x | · | ✓ | ✓ |
-| FragPipe | 22–23 | ✓ | ✓ | ✓ |
-| i2MassChroQ | 1.x | · | · | ✓ |
-| MaxQuant | 1.5, 1.6, 2.x | ✓ | ✓ | ✓ |
-| MetaMorpheus | 1.x | · | ✓ | ✓ |
-| MSAngel | 2.x | · | · | ✓ |
-| pb_custom | any | · | · | ✓ |
-| PEAKS | 13 | · | · | ✓ |
-| ProlineStudio | 2.x | · | · | ✓ |
-| quantms | 1.x | · | ✓ | ✓ |
-| Sage | 0.x | · | ✓ | ✓ |
-| Spectronaut | 15 | · | ✓ | ✓ |
-| Spectronaut | 19–20 | · | ✓ | ✓ |
-| Spectronaut | 21 | · | ✓ | ✓ |
-| WOMBAT-P | 0.9.11 | ✓ | · | ✓ |
-
-</div>
-
-### Fields
-
-**`organisms`**
+**`matched_organisms`**
 
 | Slot | Source | Versions | APB field | Levels |
 | --- | --- | --- | --- | --- |
-| varm | apb-fasta | after `apb-fasta verify-peptides` | `fasta_validation.reported_member_organisms` | peptidoform, peptidoform_ion |
+| varm | apb-fasta | after `apb-fasta verify-peptides` | `fasta_validation.fasta_matching_organisms` | peptidoform, peptidoform_ion |
 
-**`contaminant_fasta`**
-
-| Slot | Source | Versions | APB field | Levels |
-| --- | --- | --- | --- | --- |
-| varm | apb-fasta | after `apb-fasta verify-peptides` | `fasta_validation.reported_members_contaminant` | peptidoform, peptidoform_ion |
-
-**`contaminant_vendor`**
+**`matched_contaminant`**
 
 | Slot | Source | Versions | APB field | Levels |
 | --- | --- | --- | --- | --- |
-| var | FragPipe | 22–23 | `apb_Contaminant` | peptidoform_ion |
-|  | MaxQuant | 1.5, 1.6, 2.x | `apb_Contaminant` | peptidoform, peptidoform_ion |
-|  | WOMBAT-P | 0.9.11 | `apb_Contaminant` | peptidoform, peptidoform_ion |
+| varm | apb-fasta | after `apb-fasta verify-peptides` | `fasta_validation.fasta_matches_contaminant` | peptidoform, peptidoform_ion |
 
-**`decoy`**
-
-| Slot | Source | Versions | APB field | Levels |
-| --- | --- | --- | --- | --- |
-| var | AlphaDIA | 1.10, 1.12, 2.x | `apb_Decoy` | peptidoform_ion |
-|  | AlphaPept | 0.5 | `apb_Decoy` | peptidoform_ion |
-|  | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `apb_Decoy` | peptidoform_ion |
-|  | FragPipe | 22–23 | `apb_Decoy` | peptidoform_ion |
-|  | MaxQuant | 1.5, 1.6, 2.x | `apb_Decoy` | peptidoform, peptidoform_ion |
-|  | MetaMorpheus | 1.x | `apb_Decoy` | peptidoform_ion |
-|  | quantms | 1.x | `apb_Decoy` | peptidoform_ion |
-|  | Sage | 0.x | `apb_Decoy` | peptidoform, peptidoform_ion |
-|  | Spectronaut | 15, 19–20, 21 | `apb_Decoy` | peptidoform_ion |
-
-**`proteins`**
+**`vendor_proteins`**
 
 | Slot | Source | Versions | APB field | Levels |
 | --- | --- | --- | --- | --- |
@@ -1416,4 +1561,24 @@ How to read a set:
 |  | Spectronaut | 21 | `PG_ProteinAccessions` | peptidoform_ion |
 |  | WOMBAT-P | 0.9.11 | `protein_group` | peptidoform, peptidoform_ion |
 
-<!-- end of generated block: proteobench_vendor_alpha -->
+**`vendor_organisms`**
+
+| Slot | Source | Versions | APB field | Levels |
+| --- | --- | --- | --- | --- |
+| varm | apb-fasta | after `apb-fasta verify-peptides` | `fasta_validation.reported_member_organisms` | peptidoform, peptidoform_ion |
+
+**`vendor_contaminant`**
+
+| Slot | Source | Versions | APB field | Levels |
+| --- | --- | --- | --- | --- |
+| varm | apb-fasta | after `apb-fasta verify-peptides` | `fasta_validation.reported_members_contaminant` | peptidoform, peptidoform_ion |
+
+**`marked_contaminant`**
+
+| Slot | Source | Versions | APB field | Levels |
+| --- | --- | --- | --- | --- |
+| var | FragPipe | 22–23 | `apb_Contaminant` | peptidoform_ion |
+|  | MaxQuant | 1.5, 1.6, 2.x | `apb_Contaminant` | peptidoform, peptidoform_ion |
+|  | WOMBAT-P | 0.9.11 | `apb_Contaminant` | peptidoform, peptidoform_ion |
+
+<!-- end of generated block: proteobench -->

@@ -355,9 +355,8 @@ def test_the_long_table_lists_every_set() -> None:
     assert set(table.get_column("set")) == {
         "abundance_alpha",
         "confidence_alpha",
-        "proteobench_entrapment_alpha",
-        "proteobench_fasta_alpha",
-        "proteobench_vendor_alpha",
+        "proteobench",
+        "alphapepttools",
         "apb_alpha",
         "obs_annotation_alpha",
         "fasta_peptides_alpha",

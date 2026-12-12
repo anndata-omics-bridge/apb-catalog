@@ -87,7 +87,7 @@ def test_entries_name_fields_the_rules_retain(name: str) -> None:
 
 @pytest.mark.parametrize(
     "name",
-    ("abundance_alpha", "confidence_alpha", "proteobench_entrapment_alpha", "chromatography_alpha"),
+    ("abundance_alpha", "confidence_alpha", "proteobench", "chromatography_alpha"),
 )
 def test_a_key_names_one_field_per_location_and_rule_level(name: str) -> None:
     """A key picks one field per location and software version, but for DIA-NN 1.x's protein
@@ -257,13 +257,18 @@ def test_a_varm_reference_names_its_table() -> None:
         Reference(level="peptidoform_ion", location="var", name="flag", table="fasta_validation")
 
 
-DOMAIN_SETS = tuple(name for name in packaged_descriptions() if name != "apb_alpha")
+CONSUMER_SETS = ("proteobench", "alphapepttools")
+"""The sets that rename, in one consumer's terms, fields other sets catalog, APB2's own among them."""
+DOMAIN_SETS = tuple(
+    name for name in packaged_descriptions() if name not in ("apb_alpha", *CONSUMER_SETS)
+)
 """The sets that catalog the vendors' own columns; ``apb_alpha`` catalogs the columns APB2 writes."""
 
 
 @pytest.mark.parametrize("name", DOMAIN_SETS)
 def test_domain_sets_hold_no_apb2_columns(name: str) -> None:
-    """APB2's canonical ProForma columns belong to the apb set, not to a domain set."""
+    """APB2's canonical ProForma columns belong to the apb set, not to a domain set; a consumer
+    set may rename them."""
     canonical = [
         entry.entry_id
         for vendor in _vendors(name)
@@ -273,7 +278,7 @@ def test_domain_sets_hold_no_apb2_columns(name: str) -> None:
     assert canonical == []
 
 
-@pytest.mark.parametrize("name", DOMAIN_SETS)
+@pytest.mark.parametrize("name", (*DOMAIN_SETS, *CONSUMER_SETS))
 def test_vendor_flags_answer_only_where_the_rule_reads_the_vendor(name: str) -> None:
     """A decoy or contaminant flag with no vendor input is false by declaration, not reported."""
     constant = [

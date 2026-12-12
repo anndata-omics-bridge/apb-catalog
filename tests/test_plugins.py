@@ -26,9 +26,8 @@ def test_a_plugin_set_is_listed_with_the_packaged_ones(toy_set: str) -> None:
     assert listed.get_column("set").to_list() == [
         "abundance_alpha",
         "confidence_alpha",
-        "proteobench_entrapment_alpha",
-        "proteobench_fasta_alpha",
-        "proteobench_vendor_alpha",
+        "proteobench",
+        "alphapepttools",
         "apb_alpha",
         "obs_annotation_alpha",
         "fasta_peptides_alpha",

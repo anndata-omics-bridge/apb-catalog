@@ -383,11 +383,11 @@ def test_snapshots_of_two_sets_sit_side_by_side() -> None:
     """Attaching one set's snapshot keeps the other's, and the input stays unchanged."""
     parsed = _result(*MAXQUANT)
     confidence = DataCatalog(parsed, "confidence_alpha").snapshot()
-    entrapment = DataCatalog(parsed, "proteobench_entrapment_alpha").snapshot()
+    entrapment = DataCatalog(parsed, "proteobench").snapshot()
     attached = attach_snapshot(attach_snapshot(parsed, confidence), entrapment)
     assert METADATA_KEY not in parsed.metadata
     assert _stored(attached, "confidence_alpha") == confidence
-    assert _stored(attached, "proteobench_entrapment_alpha") == entrapment
+    assert _stored(attached, "proteobench") == entrapment
     assert attached.levels["peptidoform_ion"].layers is parsed.levels["peptidoform_ion"].layers
     assert METADATA_KEY not in attached.levels["peptidoform_ion"].metadata, (
         "no request, no level summary"
@@ -502,7 +502,7 @@ def test_snapshot_embeds_the_set_description() -> None:
     assert "apb-aggregate" in catalog.description.used_by[0]
 
 
-def test_proteobench_entrapment_offers_each_precursor_q_value_by_key_and_location() -> None:
+def test_proteobench_offers_each_precursor_q_value_by_key_and_location() -> None:
     """Entrapment ranks by run, library or experiment-wide q-values; each is one key.
 
     The run's q-value is a layer; the library's and the experiment-wide one are one value per
@@ -514,9 +514,9 @@ def test_proteobench_entrapment_offers_each_precursor_q_value_by_key_and_locatio
         ["Precursor_Normalised", "Q_Value", "PEP"],
         var={"Lib_Q_Value": library, "Global_Q_Value": [0.01, 0.03]},
     )
-    catalog = DataCatalog(parsed, "proteobench_entrapment_alpha")
+    catalog = DataCatalog(parsed, "proteobench")
     assert catalog.levels["peptidoform_ion"].layers.keys() == {"q_value"}
-    assert catalog.levels["peptidoform_ion"].var.keys() == {"library_q_value", "q_value"}
+    assert {"library_q_value", "q_value"} <= catalog.levels["peptidoform_ion"].var.keys()
     found = catalog.levels["peptidoform_ion"].var.get("library_q_value")
     assert found is not None
     assert (found.name, found.to_list()) == ("Lib_Q_Value", library)
@@ -524,7 +524,7 @@ def test_proteobench_entrapment_offers_each_precursor_q_value_by_key_and_locatio
     assert experiment is not None
     assert experiment.name == "Global_Q_Value"
     assert catalog.levels["peptidoform_ion"].layers.get("pep") is None, "PEP is not ranked by"
-    maxquant = DataCatalog(_result(*MAXQUANT), "proteobench_entrapment_alpha")
+    maxquant = DataCatalog(_result(*MAXQUANT), "proteobench")
     assert maxquant.levels["peptidoform_ion"].layers.keys() == set()
 
 

@@ -147,9 +147,8 @@ def test_every_packaged_set_is_listed() -> None:
     assert listed.get_column("set").to_list() == [
         "abundance_alpha",
         "confidence_alpha",
-        "proteobench_entrapment_alpha",
-        "proteobench_fasta_alpha",
-        "proteobench_vendor_alpha",
+        "proteobench",
+        "alphapepttools",
         "apb_alpha",
         "obs_annotation_alpha",
         "fasta_peptides_alpha",
@@ -157,7 +156,7 @@ def test_every_packaged_set_is_listed() -> None:
         "chromatography_alpha",
         "identity_alpha",
     ]
-    requirements = [True, False, False, False, False, True, False, False, False, False, True]
+    requirements = [True, False, False, False, True, False, False, False, False, True]
     assert listed.get_column("has_requirements").to_list() == requirements
     assert (listed.get_column("entries") > 0).all()
 

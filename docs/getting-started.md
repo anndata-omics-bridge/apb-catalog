@@ -122,9 +122,8 @@ Each set has its own prefix; `v` is reserved for the level's own names:
 | --- | --- | --- | --- |
 | `a` | [`abundance_alpha`](sets.md#abundance_alpha) | `a:intensity` | the level's measured intensity |
 | `c` | [`confidence_alpha`](sets.md#confidence_alpha) | `c:q_value` | the q-value the software reports for the identification |
-| `pbe` | [`proteobench_entrapment_alpha`](sets.md#proteobench_entrapment_alpha) | `pbe:q_value` | the precursor q-value ProteoBench's entrapment scoring ranks by |
-| `pbf` | [`proteobench_fasta_alpha`](sets.md#proteobench_fasta_alpha) | `pbf:organisms` | the organisms of the FASTA proteins containing the peptide, for ProteoBench scoring with `--proteins matched` |
-| `pbv` | [`proteobench_vendor_alpha`](sets.md#proteobench_vendor_alpha) | `pbv:proteins` | the proteins the vendor lists, for ProteoBench scoring with `--proteins vendor` |
+| `pb` | [`proteobench`](sets.md#proteobench) | `pb:q_value` | the precursor q-value ProteoBench's entrapment scoring ranks by |
+| `apt` | [`alphapepttools`](sets.md#alphapepttools) | `apt:fdr1_search1` | DIA-NN's experiment-wide precursor q-value, under alphabase's name |
 | `rt` | [`chromatography_alpha`](sets.md#chromatography_alpha) | `rt:retention_time` | the feature's retention time |
 | `apb` | [`apb_alpha`](sets.md#apb_alpha) | `apb:peptidoform_ion` | the ProForma ion identifier APB2 writes for every vendor |
 | `annot` | [`obs_annotation_alpha`](sets.md#obs_annotation_alpha) | `annot:group` | each run's group, once `apb2 annotate` has run |
@@ -132,7 +131,7 @@ Each set has its own prefix; `v` is reserved for the level's own names:
 | `fprot` | [`fasta_proteins_alpha`](sets.md#fasta_proteins_alpha) | `fprot:fasta_gene_names` | the protein's gene names from the FASTA, once `apb-fasta merge-annotations` has run |
 | `v` | none | `v:Q_Value` | the level's own field `Q_Value`, never the catalog |
 
-`confidence_alpha` and `proteobench_entrapment_alpha` both have a `q_value` key, so with both named, `c:` and `pbe:` say which set answers. On the level opened above, with `abundance_alpha`, `confidence_alpha` and `apb_alpha`:
+`confidence_alpha` and `proteobench` both have a `q_value` key, so with both named, `c:` and `pb:` say which set answers. On the level opened above, with `abundance_alpha`, `confidence_alpha` and `apb_alpha`:
 
 ```python
 ion.layers.name("a:intensity")       # 'Precursor_Quantity'
