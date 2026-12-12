@@ -271,18 +271,16 @@ from apb_catalog.api_pandas import DataCatalog
 mdata = mudata.read_h5mu("diann.h5mu")
 answering = DataCatalog.answering_sets(mdata)  # the sets this result opens
 catalog = DataCatalog(mdata, "apb_alpha")
+alphabase = DataCatalog(mdata, "alphapepttools")  # precursor fields under alphabase's names
 fasta = None
 if "fasta_peptides_alpha" in answering:  # once apb-fasta verify-peptides has run
     fasta = DataCatalog(mdata, "fasta_peptides_alpha")
 annotated = "obs_annotation_alpha" in answering  # once apb2 annotate has run
 
-# modality: (level, feature key, its identifier columns and the keys answering them)
+# modality: (level, feature key, its identifier columns and the apb_alpha keys answering them);
+# the precursors take every field the alphapepttools set answers instead
 modalities = {
-    "precursors": (
-        "peptidoform_ion",
-        "precursor_id",
-        {"precursor_id": "peptidoform_ion", "sequence": "peptide", "proteins": "protein_assignment"},
-    ),
+    "precursors": ("peptidoform_ion", "precursor_id", {}),
     "peptides": ("peptide", "sequence", {"sequence": "peptide", "proteins": "protein_assignment"}),
     "proteins": ("protein", "proteins", {"proteins": "protein_assignment"}),
 }
@@ -296,7 +294,13 @@ peptide_fields = {
 def modality(name: str, key: str, columns: dict[str, str]) -> anndata.AnnData:
     """One level as AlphaPeptTools reads it."""
     level = catalog.levels[name]
-    var = pd.DataFrame({column: level.var.get(term) for column, term in columns.items()})
+    layers = {}
+    if name == "peptidoform_ion":
+        # each field under its alphabase key: charge, fdr1_search1, ... in var, rt and fdr per run
+        named = alphabase.levels[name].as_anndata()
+        var, layers = named.var.copy(), dict(named.layers)
+    else:
+        var = pd.DataFrame({column: level.var.get(term) for column, term in columns.items()})
     var = var.dropna(axis="columns", how="all")
     if name != "protein":
         # apb2's vendor marking, joined with apb-fasta's FASTA match where it has run
@@ -316,7 +320,7 @@ def modality(name: str, key: str, columns: dict[str, str]) -> anndata.AnnData:
     if annotated:
         annotation = DataCatalog(mdata, "obs_annotation_alpha").levels[name]
         obs = obs.join(pd.concat([annotation.obs[["group"]], annotation.obs.get("subject")], axis=1))
-    return anndata.AnnData(X=level.X, obs=obs, var=var.set_index(var[key].to_numpy()))
+    return anndata.AnnData(X=level.X, obs=obs, var=var.set_index(var[key].to_numpy()), layers=layers)
 
 
 out = mudata.MuData(
@@ -328,8 +332,12 @@ out = mudata.MuData(
 )
 out.write("alphapepttools.h5mu")
 sorted(out.mod)   # ['precursors', 'proteins']
+{"charge", "fdr1_search1", "fdr1_search2"} <= set(out["precursors"].var.columns)  # True
+list(out["precursors"].layers)  # ['rt', 'fdr', None]
 ```
 
+- **alphabase's names:** the precursors take every field apb-catalog's `alphapepttools` set answers, each under its key, as `as_anndata()` names it; alphapepttools reads the `var` columns with `var_columns`
+- **`None` among the layers:** anndata 0.13 lists `X` as the layer `None`
 - **Levels:** `name in catalog.levels` asks whether the result has a level; the peptide modality appears for software that reports peptides, such as MaxQuant
 - **Contaminants:** apb2's vendor marking, joined with apb-fasta's FASTA match
 

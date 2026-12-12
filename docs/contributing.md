@@ -17,7 +17,7 @@ Two people fill a set:
 - the application developer writes the keys the application needs, where, and how strongly, before any software maps them; a key location no entry maps yet loads with a notice
 - the integrator writes the entries for each software version and quotes the tool's documentation
 
-`apb-catalog check SET_NAME` then reports, for every software version APB2 converts, which required or recommended terms it lacks. The [catalog viewer](https://fgcz-ms.uzh.ch/public/apb-catalog/) shows every set in the browser.
+`apb-catalog check SET_NAME` then reports, for every software version APB2 converts, which required or recommended terms it lacks. The [catalog viewer](https://apps-dev.bfabric.org/proteobridge/apb-catalog/) shows every set in the browser.
 
 ## Ways to contribute
 
@@ -162,6 +162,6 @@ A key names one meaning, the one an app asks for by name; one column with two me
 
 ## Getting started
 
-- See what exists in the [catalog viewer](https://fgcz-ms.uzh.ch/public/apb-catalog/) and on [Sets](sets.md)
+- See what exists in the [catalog viewer](https://apps-dev.bfabric.org/proteobridge/apb-catalog/) and on [Sets](sets.md)
 - Open an [issue](https://github.com/anndata-omics-bridge/apb-catalog/issues) naming your application, the terms it needs and how strongly
 - A pull request runs `make check`, whose tests compare every entry with APB2's packaged rules
