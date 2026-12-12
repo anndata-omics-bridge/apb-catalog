@@ -602,3 +602,4 @@ identity_alpha,Spectronaut/*,peptidoform_fragment/var,-/FG_Charge,charge,"FG_Cha
 identity_alpha,WOMBAT-P/*,peptidoform_ion/var,-/modified_peptide,modified_sequence,"modified_peptide: the vendor's modified sequence column, which the level's rule keeps.",
 identity_alpha,WOMBAT-P/*,peptidoform_ion/var,-/charge,charge,"charge: the vendor's charge column, which the level's rule keeps.",
 identity_alpha,WOMBAT-P/*,peptidoform/var,-/modified_peptide,modified_sequence,"modified_peptide: the vendor's modified sequence column, which the level's rule keeps.",
+evidence_alpha,MaxQuant/*,protein/var,-/Peptides,peptide_count,"proteinGroups.txt Peptides: the number of distinct peptide sequences of the protein group across the experiment, razor and shared peptides included.",

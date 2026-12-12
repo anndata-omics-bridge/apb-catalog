@@ -157,3 +157,4 @@ identity_alpha,modifications,peptidoform_ion/var,optional
 identity_alpha,modification_sites,peptidoform_ion/var,optional
 identity_alpha,charge,peptidoform_fragment/var,recommended
 identity_alpha,charge,peptidoform_ion/var,required
+evidence_alpha,peptide_count,protein/var,optional

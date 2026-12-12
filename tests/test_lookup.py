@@ -359,6 +359,7 @@ def test_the_long_table_lists_every_set() -> None:
         "fasta_proteins_alpha",
         "chromatography_alpha",
         "identity_alpha",
+        "evidence_alpha",
     }
     library = table.filter(
         (pl.col("set") == "confidence_alpha") & (pl.col("key") == "library_q_value")

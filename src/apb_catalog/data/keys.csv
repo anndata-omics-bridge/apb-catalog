@@ -80,3 +80,4 @@ identity_alpha,modified_sequence,,"The sequence with its modifications in the ve
 identity_alpha,modifications,,"The feature's modifications as the vendor lists them, apart from the sequence."
 identity_alpha,modification_sites,,"The positions of the listed modifications, as the vendor writes them."
 identity_alpha,charge,MS:1000041,"The precursor's charge state, as the vendor reports it (PSI-MS MS:1000041, charge state)."
+evidence_alpha,peptide_count,,"The number of distinct peptide sequences the software assigns to the protein group across the experiment, shared ones included."

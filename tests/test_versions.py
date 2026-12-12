@@ -86,9 +86,12 @@ def test_every_set_answers_without_apb2s_rule_declarations(
     for name in packaged_descriptions():
         assert not catalog_table(name).is_empty()
         assert not rule_coverage(name).is_empty()
-        named = Catalog("DIA-NN", "2.6.0", name).fields()
+        named = pl.concat(
+            Catalog(software, version, name).fields()
+            for software, version in (("DIA-NN", "2.6.0"), ("MaxQuant", "2.4.0.0"))
+        )
         # Without data, only vendor entries name fields: an app's wait for its run and an
-        # annotation's bind to a result's columns.
+        # annotation's bind to a result's columns. A vendor set covers DIA-NN or MaxQuant.
         assert not named.is_empty() or not packaged_set(name).needs_review, name
         DataCatalog(result, name).fields()
     found = DataCatalog(result, "apb_alpha").levels["peptidoform_ion"].var.get("protein_assignment")

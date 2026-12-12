@@ -155,6 +155,7 @@ def test_every_packaged_set_is_listed() -> None:
         "fasta_proteins_alpha",
         "chromatography_alpha",
         "identity_alpha",
+        "evidence_alpha",
     ]
     assert listed.get_column("has_requirements").all()
     assert (listed.get_column("entries") > 0).all()
