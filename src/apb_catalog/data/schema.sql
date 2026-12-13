@@ -29,7 +29,7 @@
 
 
 -- The tables' format version: apb-catalog-ts reports it as the vocabulary version.
-CREATE VIEW format AS SELECT '0.36' AS version;
+CREATE VIEW format AS SELECT '0.37' AS version;
 
 
 -- Tables -----------------------------------------------------------------------
@@ -54,6 +54,9 @@ CREATE TABLE keys (
     "key"        TEXT NOT NULL,                  -- The name callers ask by, as q_value.
     cv_accession TEXT,                           -- Controlled-vocabulary accessions for the key's meaning, such as PSI-MS terms, separated by ';'; may be empty.
     definition   TEXT NOT NULL,                  -- What the key means, in words.
+    evidence_url TEXT                            -- Where the consumer defines or uses this key. Leave empty if undocumented.
+        CONSTRAINT key_reference CHECK ((evidence_url GLOB 'https://?*' OR evidence_url GLOB 'http://?*')
+                                        AND evidence_url NOT GLOB '* *'),
     PRIMARY KEY ("set", "key")
 ) STRICT;
 
@@ -79,8 +82,7 @@ CREATE TABLE fields (
     name         TEXT NOT NULL   -- The field's name, as <layer or table>/<column>: -/Lib_PG_Q_Value, a var column; PG_MaxLFQ/-, a layer; fasta_validation/is_proteotypic, a varm table's column. A trailing * matches every column with that prefix, in annotation fields only.
         CONSTRAINT name_pattern CHECK (name GLOB '?*/?*' AND name NOT GLOB '*/*/*'),
     "key"        TEXT NOT NULL,  -- The key the field answers.
-    basis        TEXT NOT NULL,  -- Why the reviewer assigned this key.
-    evidence_url TEXT,           -- Where the basis can be checked; may be empty.
+    basis        TEXT,           -- Optional note explaining this specific mapping. Vendor documentation belongs in the parse rule.
     software TEXT GENERATED ALWAYS AS (substr(source, 1, instr(source, '/') - 1)) VIRTUAL,
     version  TEXT GENERATED ALWAYS AS (substr(source, instr(source, '/') + 1)) VIRTUAL,
     level    TEXT GENERATED ALWAYS AS (substr(location, 1, instr(location, '/') - 1)) VIRTUAL,
@@ -130,7 +132,7 @@ JOIN sets s USING ("set");
 CREATE VIEW catalog_rows AS
 SELECT f."set", f.source, f.location, f.name, f."key",
        k.cv_accession, k.definition AS key_definition, l.requirement,
-       f.basis, f.evidence_url
+       f.basis
 FROM fields f
 JOIN keys k USING ("set", "key")
 JOIN key_locations l USING ("set", "key", location);

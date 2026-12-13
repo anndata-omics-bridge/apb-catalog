@@ -166,8 +166,8 @@ EXTRA = "DIA-NN/*,peptidoform_ion/var,-/Extra"
     ("table", "row", "message"),
     [
         ("sets", "again,Again.,Again.,tests,,,", "UNIQUE constraint failed: sets.set"),
-        ("keys", "group,,Again.", r"UNIQUE constraint failed: keys.set, keys.key"),
-        ("keys", "flavour,,", "NOT NULL constraint failed: keys.definition"),
+        ("keys", "group,,Again.,", r"UNIQUE constraint failed: keys.set, keys.key"),
+        ("keys", "flavour,,,", "NOT NULL constraint failed: keys.definition"),
         (
             "key_locations",
             "charge,peptidoform_ion/obs,always",
@@ -185,27 +185,26 @@ EXTRA = "DIA-NN/*,peptidoform_ion/var,-/Extra"
         ),
         (
             "fields",
-            "DIA-NN/*,peptidoform_ion/obs,-/Extra,group,Synthetic.,",
+            "DIA-NN/*,peptidoform_ion/obs,-/Extra,group,Synthetic.",
             r"foreign key fields\(set, key, location\) -> key_locations",
         ),
         (
             "fields",
-            "DIA-NN/*,peptidoform_ion/var,-/Protein_Group,group,Again.,",
+            "DIA-NN/*,peptidoform_ion/var,-/Protein_Group,group,Again.",
             "UNIQUE constraint failed: fields",
         ),
-        ("fields", f"{EXTRA},group,,", "NOT NULL constraint failed: fields.basis"),
-        ("fields", "DIA-NN/*,peptidoform_ion/var,Extra/-,group,Synthetic.,", "name_by_slot"),
+        ("fields", "DIA-NN/*,peptidoform_ion/var,Extra/-,group,Synthetic.", "name_by_slot"),
         (
             "fields",
-            "DIA-NN/9.9,peptidoform_ion/var,-/Extra,group,Synthetic.,",
+            "DIA-NN/9.9,peptidoform_ion/var,-/Extra,group,Synthetic.",
             "check_vendor_version",
         ),
         (
             "fields",
-            "apb-fasta/1.0,peptidoform_ion/varm,fasta_validation/x,contaminant,Synthetic.,",
+            "apb-fasta/1.0,peptidoform_ion/varm,fasta_validation/x,contaminant,Synthetic.",
             "check_field_scope",
         ),
-        ("fields", f"{EXTRA}*,group,Synthetic.,", "prefix_names_annotation_only"),
+        ("fields", f"{EXTRA}*,group,Synthetic.", "prefix_names_annotation_only"),
     ],
 )
 def test_a_plugin_sets_rows_keep_the_schemas_rules(
@@ -234,7 +233,7 @@ def test_a_plugin_folder_holds_its_own_set_alone(
     """A row of another set, even a packaged one, is refused: a plugin adds no keys to it."""
     folder = _toy_folder(tmp_path / "toy_set", monkeypatch, "stray")
     keys = folder / "keys.csv"
-    keys.write_text(f"{keys.read_text('utf-8')}abundance_alpha,extra,,Extra.\n", "utf-8")
+    keys.write_text(f"{keys.read_text('utf-8')}abundance_alpha,extra,,Extra.,\n", "utf-8")
     with pytest.raises(ValueError, match=r"describes the sets \['stray', 'abundance_alpha'\]"):
         load_set("stray")
 

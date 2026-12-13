@@ -135,6 +135,7 @@ class Key(FrozenModel):
     key: str
     definition: str
     cv_accession: tuple[str, ...] = ()
+    evidence_url: str | None = None
 
 
 class RuleVariant(FrozenModel):
@@ -431,8 +432,9 @@ class Tables:
 
 _FIELDS = """
 SELECT f."set", f.source, f.software, f.version, f.location, f.name, f."key", f.basis,
-       f.evidence_url, w.writer
+       k.definition AS key_definition, w.writer
 FROM fields f
+JOIN keys k USING ("set", "key")
 JOIN field_writers w USING ("set", source, location, name, "key")
 ORDER BY f.rowid
 """
@@ -598,6 +600,7 @@ def _load(tables: Tables, name: str) -> LoadedSet:
         Key(
             key=_text(row, "key"),
             definition=_text(row, "definition"),
+            evidence_url=row["evidence_url"],
             cv_accession=tuple(_text(row, "cv_accession").split(";"))
             if row["cv_accession"]
             else (),
@@ -683,7 +686,8 @@ def _entry(row: Row) -> SourceEntry:
         software_version_pattern=version_patterns(named.source, named.version),
         reference=reference,
         key=_text(row, "key"),
-        evidence=Evidence(basis=_text(row, "basis"), source=row["evidence_url"]),
+        # Snapshot 0.11 requires a basis even when the mapping needs no special explanation.
+        evidence=Evidence(basis=row["basis"] or _text(row, "key_definition")),
     )
 
 

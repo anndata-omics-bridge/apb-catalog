@@ -46,14 +46,14 @@ How to read a set:
 
 ### Keys
 
-| Key | PSI-MS | Definition |
-| --- | --- | --- |
-| `intensity_norm_settings` | MS:1001850, MS:1001852 | A measured signal of the level's feature, summed, integrated or at apex, or combined from lower-level features' signals, carrying whatever cross-run normalization the run's settings chose, possibly none, as DIA-NN's Normalised columns do. |
-| `intensity` | MS:1001840 | A measured signal of the level's feature, summed, integrated or at apex, or combined from lower-level features' signals; the software never normalizes it across runs. |
-| `intensity_ms1` | MS:1001844 | A signal measured on the precursor's MS1 peak, as DDA tools quantify; the software never normalizes it across runs. |
-| `intensity_ms1_norm_settings` |  | A signal measured on the precursor's MS1 peak, as DDA tools quantify, carrying whatever cross-run normalization the run's settings chose, possibly none. |
-| `intensity_norm_unknown` |  | A measured signal of the level's feature, summed, integrated or at apex, or combined from lower-level features' signals; whether the software normalizes it across runs could not be established. |
-| `ibaq` |  | Intensity-based absolute quantification: summed intensity divided by the number of theoretically observable peptides. |
+| Key | PSI-MS | Definition | Consumer |
+| --- | --- | --- | --- |
+| `intensity_norm_settings` | MS:1001850, MS:1001852 | A measured signal of the level's feature, summed, integrated or at apex, or combined from lower-level features' signals, carrying whatever cross-run normalization the run's settings chose, possibly none. |  |
+| `intensity` | MS:1001840 | A measured signal of the level's feature, summed, integrated or at apex, or combined from lower-level features' signals; the software never normalizes it across runs. |  |
+| `intensity_ms1` | MS:1001844 | A signal measured on the precursor's MS1 peak, as DDA tools quantify; the software never normalizes it across runs. |  |
+| `intensity_ms1_norm_settings` |  | A signal measured on the precursor's MS1 peak, as DDA tools quantify, carrying whatever cross-run normalization the run's settings chose, possibly none. |  |
+| `intensity_norm_unknown` |  | A measured signal of the level's feature, summed, integrated or at apex, or combined from lower-level features' signals; whether the software normalizes it across runs could not be established. |  |
+| `ibaq` |  | Intensity-based absolute quantification: summed intensity divided by the number of theoretically observable peptides. |  |
 
 ### Requirements
 
@@ -235,23 +235,23 @@ How to read a set:
 
 ### Keys
 
-| Key | PSI-MS | Definition |
-| --- | --- | --- |
-| `precursor_id` |  | Unique identifier for each precursor, i.e. a physical ionized peptide species: the ProForma ion APB2 writes. |
-| `sequence` |  | Peptide amino-acid sequence without modification annotations (plain sequence of residues). |
-| `modified_sequence` |  | Peptide sequence annotated with modification locations and standardized modification labels: ProForma, not alphabase's own notation. |
-| `charge` |  | Charge state of precursor. |
-| `mods` |  | List of modifications on the peptide in unimod standardization; only tools that write alphabase's own notation have rows. |
-| `mod_sites` |  | Positions of the modifications listed in mods, in alphabase's own notation; only tools that write it have rows. |
-| `decoy` |  | Label indicating whether the matched sequence is a decoy (reverse/shuffled) entry used for FDR estimation. A vendor that marks no decoys has no row. |
-| `proteins` |  | Protein names (human readable format) of the matching protein group. |
-| `uniprot_ids` |  | Uniprot identifiers of the corresponding protein group. |
-| `rt` |  | Retention time of the precursor (time when the precursor eluted during chromatography), as the tool reports it; alphabase converts to minutes. In layers per run; in var where the tool reports one per precursor. |
-| `rt_start` |  | Start of the precursor's elution peak in retention time, as the tool reports it. |
-| `rt_stop` |  | End of the precursor's elution peak in retention time, as the tool reports it. |
-| `fdr` |  | False discovery rate (FDR) or q-value associated with the PSM: the precursor's q-value in each run. |
-| `fdr1_search1` |  | Global precursor q-value across the whole experiment, as DIA-NN's Global.Q.Value. |
-| `fdr1_search2` |  | Spectral-library precursor q-value, as DIA-NN's Lib.Q.Value. |
+| Key | PSI-MS | Definition | Consumer |
+| --- | --- | --- | --- |
+| `precursor_id` |  | Unique identifier for each precursor, i.e. a physical ionized peptide species: the ProForma ion APB2 writes. | [Reference](https://github.com/MannLabs/alphabase/blob/bbdc94446b5fa5c8ecbc0b91656051acf249eb5a/alphabase/psm_reader/keys.py#L151) |
+| `sequence` |  | Peptide amino-acid sequence without modification annotations (plain sequence of residues). | [Reference](https://github.com/MannLabs/alphabase/blob/bbdc94446b5fa5c8ecbc0b91656051acf249eb5a/alphabase/psm_reader/keys.py#L110) |
+| `modified_sequence` |  | Peptide sequence annotated with modification locations and standardized modification labels: ProForma, not alphabase's own notation. | [Reference](https://github.com/MannLabs/alphabase/blob/bbdc94446b5fa5c8ecbc0b91656051acf249eb5a/alphabase/psm_reader/keys.py#L109) |
+| `charge` |  | Charge state of precursor. | [Reference](https://github.com/MannLabs/alphabase/blob/bbdc94446b5fa5c8ecbc0b91656051acf249eb5a/alphabase/psm_reader/keys.py#L132) |
+| `mods` |  | List of modifications on the peptide in unimod standardization; only tools that write alphabase's own notation have rows. | [Reference](https://github.com/MannLabs/alphabase/blob/bbdc94446b5fa5c8ecbc0b91656051acf249eb5a/alphabase/psm_reader/keys.py#L113) |
+| `mod_sites` |  | Positions of the modifications listed in mods, in alphabase's own notation; only tools that write it have rows. | [Reference](https://github.com/MannLabs/alphabase/blob/bbdc94446b5fa5c8ecbc0b91656051acf249eb5a/alphabase/psm_reader/keys.py#L108) |
+| `decoy` |  | Label indicating whether the matched sequence is a decoy (reverse/shuffled) entry used for FDR estimation. A vendor that marks no decoys has no row. | [Reference](https://github.com/MannLabs/alphabase/blob/bbdc94446b5fa5c8ecbc0b91656051acf249eb5a/alphabase/psm_reader/keys.py#L111) |
+| `proteins` |  | Protein names (human readable format) of the matching protein group. | [Reference](https://github.com/MannLabs/alphabase/blob/bbdc94446b5fa5c8ecbc0b91656051acf249eb5a/alphabase/psm_reader/keys.py#L133) |
+| `uniprot_ids` |  | Uniprot identifiers of the corresponding protein group. | [Reference](https://github.com/MannLabs/alphabase/blob/bbdc94446b5fa5c8ecbc0b91656051acf249eb5a/alphabase/psm_reader/keys.py#L141) |
+| `rt` |  | Retention time of the precursor (time when the precursor eluted during chromatography), as the tool reports it; alphabase converts to minutes. In layers per run; in var where the tool reports one per precursor. | [Reference](https://github.com/MannLabs/alphabase/blob/bbdc94446b5fa5c8ecbc0b91656051acf249eb5a/alphabase/psm_reader/keys.py#L118) |
+| `rt_start` |  | Start of the precursor's elution peak in retention time, as the tool reports it. | [Reference](https://github.com/MannLabs/alphabase/blob/bbdc94446b5fa5c8ecbc0b91656051acf249eb5a/alphabase/psm_reader/keys.py#L119) |
+| `rt_stop` |  | End of the precursor's elution peak in retention time, as the tool reports it. | [Reference](https://github.com/MannLabs/alphabase/blob/bbdc94446b5fa5c8ecbc0b91656051acf249eb5a/alphabase/psm_reader/keys.py#L120) |
+| `fdr` |  | False discovery rate (FDR) or q-value associated with the PSM: the precursor's q-value in each run. | [Reference](https://github.com/MannLabs/alphabase/blob/bbdc94446b5fa5c8ecbc0b91656051acf249eb5a/alphabase/psm_reader/keys.py#L124) |
+| `fdr1_search1` |  | Global precursor q-value across the whole experiment. | [Reference](https://github.com/MannLabs/alphabase/blob/bbdc94446b5fa5c8ecbc0b91656051acf249eb5a/alphabase/psm_reader/keys.py#L146) |
+| `fdr1_search2` |  | Spectral-library precursor q-value. | [Reference](https://github.com/MannLabs/alphabase/blob/bbdc94446b5fa5c8ecbc0b91656051acf249eb5a/alphabase/psm_reader/keys.py#L148) |
 
 ### Requirements
 
@@ -536,17 +536,17 @@ How to read a set:
 
 ### Keys
 
-| Key | PSI-MS | Definition |
-| --- | --- | --- |
-| `peptide` | MS:1000888 | The plain amino-acid sequence: ProForma_peptide (PSI-MS MS:1000888, stripped peptide sequence). |
-| `peptidoform` | MS:1003169 | The sequence with its modifications in ProForma notation: ProForma_peptidoform (PSI-MS MS:1003169, proforma peptidoform sequence). |
-| `peptidoform_unlocalized` |  | The sequence with modifications whose positions the vendor does not report, as ProForma unknown-position groups: ProForma_peptidoform_unlocalized, which MaxQuant's peptidoform level writes instead of ProForma_peptidoform. |
-| `peptidoform_ion` | MS:1003270 | The peptidoform with its charge: ProForma_ion (PSI-MS MS:1003270, proforma peptidoform ion notation). |
-| `peptidoform_fragment` |  | A fragment of a peptidoform ion: ProForma_ion with the fragment label, ProForma_fragment. |
-| `decoy` |  | Whether the vendor marks the feature as a decoy: apb_Decoy. |
-| `contaminant` |  | Whether the vendor marks the feature as a contaminant it flags or adds itself: apb_Contaminant. |
-| `protein_assignment` |  | The protein group the engine's protein inference assigned the feature to: the var column the level's rule marks with the role protein_assignment; a tool that infers no groups has none. |
-| `fasta_accessions` |  | The FASTA accessions the vendor lists for the feature: the var column the level's rule marks with the role fasta_accessions. |
+| Key | PSI-MS | Definition | Consumer |
+| --- | --- | --- | --- |
+| `peptide` | MS:1000888 | The plain amino-acid sequence: ProForma_peptide (PSI-MS MS:1000888, stripped peptide sequence). |  |
+| `peptidoform` | MS:1003169 | The sequence with its modifications in ProForma notation: ProForma_peptidoform (PSI-MS MS:1003169, proforma peptidoform sequence). |  |
+| `peptidoform_unlocalized` |  | ProForma sequence with modifications of unknown position. |  |
+| `peptidoform_ion` | MS:1003270 | The peptidoform with its charge: ProForma_ion (PSI-MS MS:1003270, proforma peptidoform ion notation). |  |
+| `peptidoform_fragment` |  | A fragment of a peptidoform ion: ProForma_ion with the fragment label, ProForma_fragment. |  |
+| `decoy` |  | Whether the vendor marks the feature as a decoy: apb_Decoy. |  |
+| `contaminant` |  | Whether the vendor marks the feature as a contaminant it flags or adds itself: apb_Contaminant. |  |
+| `protein_assignment` |  | The protein group the engine's protein inference assigned the feature to: the var column the level's rule marks with the role protein_assignment; a tool that infers no groups has none. |  |
+| `fasta_accessions` |  | The FASTA accessions the vendor lists for the feature: the var column the level's rule marks with the role fasta_accessions. |  |
 
 ### Requirements
 
@@ -830,30 +830,29 @@ How to read a set:
 - Measured, aligned, predicted and library retention times are separate keys and not interchangeable
 - `aligned`: MaxQuant's calibrated RT, Proline's corrected time, DIA-NN's `Predicted.iRT`, Spectronaut's `EG.iRTEmpirical`
 - `predicted`: DIA-NN's `Predicted.RT`, Spectronaut's `EG.RTPredicted`, AlphaDIA's `rt.calibrated`
-- Each value comes in the tool's own unit, which its basis names: minutes, seconds, or iRT, a scale and not a time
-- The basis says where the unit is not documented: FragPipe (instrument-dependent), AlphaPept (input-dependent), AlphaDIA peak widths (counted in cycles)
+- APB2 parse rules document units, including minutes, seconds, cycles and the iRT scale
 - Values are returned unchanged; the consumer converts the unit
-- Where a vendor does not document a column, the entry carries the best reading and its evidence says so
+- The parse rule records uncertainty when the vendor leaves a column or its units undocumented
 
 <!-- generated by scripts/coverage_tables.py: chromatography_alpha -->
 
 ### Keys
 
-| Key | PSI-MS | Definition |
-| --- | --- | --- |
-| `retention_time` |  | Where the feature eluted in this run, measured on the run's own time axis: the apex or centre of its elution peak. |
-| `predicted_retention_time` |  | Where the software expects the feature to elute in this run, from its library or prediction model calibrated to the run; not a measurement. |
-| `library_retention_time` |  | The spectral library's reference retention time, the same in every run. |
-| `peak_fwhm` |  | The width of the elution peak at half its maximum height. |
-| `peak_start` |  | Where the feature's elution peak begins, on the run's own time axis. |
-| `peak_end` |  | Where the feature's elution peak ends, on the run's own time axis. |
-| `aligned_retention_time` |  | The measured retention time, moved by the software's alignment onto a scale shared by all runs: a reference run's time axis or the library's iRT scale. |
-| `aligned_peak_start` |  | Where the elution peak begins, on the aligned scale of aligned_retention_time. |
-| `aligned_peak_end` |  | Where the elution peak ends, on the aligned scale of aligned_retention_time. |
-| `peak_width` |  | The full width of the elution peak, from its start to its end. |
-| `ms2_retention_time` |  | The time of the MS/MS spectrum that identified the feature, rather than the apex of its elution peak. |
-| `aligned_peak_fwhm` |  | The width at half maximum, on the aligned scale of aligned_retention_time. |
-| `mean_apex_retention_time` |  | A mean of apex times the software reports beside its apex retention time; what it averages over is not established. |
+| Key | PSI-MS | Definition | Consumer |
+| --- | --- | --- | --- |
+| `retention_time` |  | Where the feature eluted in this run, measured on the run's own time axis: the apex or centre of its elution peak. |  |
+| `predicted_retention_time` |  | Where the software expects the feature to elute in this run, from its library or prediction model calibrated to the run; not a measurement. |  |
+| `library_retention_time` |  | The spectral library's reference retention time, the same in every run. |  |
+| `peak_fwhm` |  | The width of the elution peak at half its maximum height. |  |
+| `peak_start` |  | Where the feature's elution peak begins, on the run's own time axis. |  |
+| `peak_end` |  | Where the feature's elution peak ends, on the run's own time axis. |  |
+| `aligned_retention_time` |  | The measured retention time, moved by the software's alignment onto a scale shared by all runs: a reference run's time axis or the library's iRT scale. |  |
+| `aligned_peak_start` |  | Where the elution peak begins, on the aligned scale of aligned_retention_time. |  |
+| `aligned_peak_end` |  | Where the elution peak ends, on the aligned scale of aligned_retention_time. |  |
+| `peak_width` |  | The full width of the elution peak, from its start to its end. |  |
+| `ms2_retention_time` |  | The time of the MS/MS spectrum that identified the feature, rather than the apex of its elution peak. |  |
+| `aligned_peak_fwhm` |  | The width at half maximum, on the aligned scale of aligned_retention_time. |  |
+| `mean_apex_retention_time` |  | A mean of apex times the software reports beside its apex retention time; what it averages over is not established. |  |
 
 ### Requirements
 
@@ -1057,12 +1056,12 @@ How to read a set:
 
 ### Keys
 
-| Key | PSI-MS | Definition |
-| --- | --- | --- |
-| `q_value` |  | The smallest false discovery rate at which this identification is accepted; lower is better. In layers per run; in var across the whole experiment. |
-| `pep` |  | Posterior error probability: the probability that this single identification is wrong; lower is better. |
-| `library_q_value` |  | The q-value of the identification's spectral-library entry, built across all runs; lower is better. |
-| `quantification_q_value` |  | The smallest false discovery rate at which the signal quantified for this identification, such as its MS1 peak, is accepted as belonging to it; lower is better. In layers per run; in var across the whole experiment. |
+| Key | PSI-MS | Definition | Consumer |
+| --- | --- | --- | --- |
+| `q_value` |  | The smallest false discovery rate at which this identification is accepted; lower is better. In layers per run; in var across the whole experiment. |  |
+| `pep` |  | Posterior error probability: the probability that this single identification is wrong; lower is better. |  |
+| `library_q_value` |  | The q-value of the identification's spectral-library entry, built across all runs; lower is better. |  |
+| `quantification_q_value` |  | The smallest false discovery rate at which the signal quantified for this identification, such as its MS1 peak, is accepted as belonging to it; lower is better. In layers per run; in var across the whole experiment. |  |
 
 ### Requirements
 
@@ -1203,9 +1202,9 @@ How to read a set:
 
 ### Keys
 
-| Key | PSI-MS | Definition |
-| --- | --- | --- |
-| `peptide_count` |  | The number of distinct peptide sequences the software assigns to the protein group across the experiment, shared ones included. |
+| Key | PSI-MS | Definition | Consumer |
+| --- | --- | --- | --- |
+| `peptide_count` |  | The number of distinct peptide sequences the software assigns to the protein group across the experiment, shared ones included. |  |
 
 ### Requirements
 
@@ -1250,21 +1249,21 @@ How to read a set:
 
 ### Keys
 
-| Key | PSI-MS | Definition |
-| --- | --- | --- |
-| `peptide_in_fasta` |  | apb-fasta's peptide verification: The stripped sequence occurs in at least one FASTA protein. |
-| `fasta_matching_protein_count` |  | apb-fasta's peptide verification: Distinct FASTA proteins containing the sequence. |
-| `fasta_matching_protein_ids` |  | apb-fasta's peptide verification: The ';'-joined FASTA ids of the matching proteins. |
-| `fasta_matching_organisms` |  | apb-fasta's peptide verification: Sorted, ';'-joined organism mnemonics of the matching proteins, e.g. HUMAN;YEAST. |
-| `fasta_matches_contaminant` |  | apb-fasta's peptide verification: A matching FASTA protein is a contaminant. |
-| `reported_member_organisms` |  | apb-fasta's peptide verification: Sorted, ';'-joined organism mnemonics of the reported members found; null when the level reports no protein group. |
-| `reported_members_contaminant` |  | apb-fasta's peptide verification: A reported member found in the FASTA is a contaminant; null when the level reports no protein group. |
-| `reported_leading_id` |  | apb-fasta's peptide verification: FASTA id of the leading protein, the first member of protein_assignment. |
-| `reported_leading_accession` |  | apb-fasta's peptide verification: The leading protein's accession. |
-| `reported_leading_description` |  | apb-fasta's peptide verification: The leading protein's header text after the id. |
-| `reported_leading_gene_name` |  | apb-fasta's peptide verification: The leading protein's gene name. |
-| `reported_leading_protein_length` |  | apb-fasta's peptide verification: The leading protein's sequence length. |
-| `reported_leading_tryptic_peptides` |  | apb-fasta's peptide verification: The leading protein's tryptic peptides of 7 to 29 residues, cleaved after K or R unless P follows. |
+| Key | PSI-MS | Definition | Consumer |
+| --- | --- | --- | --- |
+| `peptide_in_fasta` |  | apb-fasta's peptide verification: The stripped sequence occurs in at least one FASTA protein. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
+| `fasta_matching_protein_count` |  | apb-fasta's peptide verification: Distinct FASTA proteins containing the sequence. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
+| `fasta_matching_protein_ids` |  | apb-fasta's peptide verification: The ';'-joined FASTA ids of the matching proteins. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
+| `fasta_matching_organisms` |  | apb-fasta's peptide verification: Sorted, ';'-joined organism mnemonics of the matching proteins, e.g. HUMAN;YEAST. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
+| `fasta_matches_contaminant` |  | apb-fasta's peptide verification: A matching FASTA protein is a contaminant. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
+| `reported_member_organisms` |  | apb-fasta's peptide verification: Sorted, ';'-joined organism mnemonics of the reported members found; null when the level reports no protein group. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
+| `reported_members_contaminant` |  | apb-fasta's peptide verification: A reported member found in the FASTA is a contaminant; null when the level reports no protein group. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
+| `reported_leading_id` |  | apb-fasta's peptide verification: FASTA id of the leading protein, the first member of protein_assignment. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
+| `reported_leading_accession` |  | apb-fasta's peptide verification: The leading protein's accession. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
+| `reported_leading_description` |  | apb-fasta's peptide verification: The leading protein's header text after the id. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
+| `reported_leading_gene_name` |  | apb-fasta's peptide verification: The leading protein's gene name. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
+| `reported_leading_protein_length` |  | apb-fasta's peptide verification: The leading protein's sequence length. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
+| `reported_leading_tryptic_peptides` |  | apb-fasta's peptide verification: The leading protein's tryptic peptides of 7 to 29 residues, cleaved after K or R unless P follows. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
 
 ### Requirements
 
@@ -1313,12 +1312,12 @@ How to read a set:
 
 ### Keys
 
-| Key | PSI-MS | Definition |
-| --- | --- | --- |
-| `any_member_in_fasta` |  | apb-fasta's protein annotation: A reported member of the protein group is found in the FASTA. |
-| `fasta_descriptions` |  | apb-fasta's protein annotation: The ';'-joined header texts after the id of the group's members found in the FASTA, distinct, in member order. |
-| `fasta_gene_names` |  | apb-fasta's protein annotation: The ';'-joined gene names of the group's members found in the FASTA, distinct, in member order. |
-| `fasta_organism_names` |  | apb-fasta's protein annotation: The ';'-joined organism names of the group's members found in the FASTA, distinct, in member order. |
+| Key | PSI-MS | Definition | Consumer |
+| --- | --- | --- | --- |
+| `any_member_in_fasta` |  | apb-fasta's protein annotation: A reported member of the protein group is found in the FASTA. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#protein-annotation) |
+| `fasta_descriptions` |  | apb-fasta's protein annotation: The ';'-joined header texts after the id of the group's members found in the FASTA, distinct, in member order. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#protein-annotation) |
+| `fasta_gene_names` |  | apb-fasta's protein annotation: The ';'-joined gene names of the group's members found in the FASTA, distinct, in member order. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#protein-annotation) |
+| `fasta_organism_names` |  | apb-fasta's protein annotation: The ';'-joined organism names of the group's members found in the FASTA, distinct, in member order. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#protein-annotation) |
 
 ### Requirements
 
@@ -1349,13 +1348,13 @@ How to read a set:
 
 ### Keys
 
-| Key | PSI-MS | Definition |
-| --- | --- | --- |
-| `sequence` | MS:1000888 | The plain amino-acid sequence, as the vendor writes it. |
-| `modified_sequence` |  | The sequence with its modifications in the vendor's own notation, one string. |
-| `modifications` |  | The feature's modifications as the vendor lists them, apart from the sequence. |
-| `modification_sites` |  | The positions of the listed modifications, as the vendor writes them. |
-| `charge` | MS:1000041 | The precursor's charge state, as the vendor reports it (PSI-MS MS:1000041, charge state). |
+| Key | PSI-MS | Definition | Consumer |
+| --- | --- | --- | --- |
+| `sequence` | MS:1000888 | The plain amino-acid sequence, as the vendor writes it. |  |
+| `modified_sequence` |  | The sequence with its modifications in the vendor's own notation, one string. |  |
+| `modifications` |  | The feature's modifications as the vendor lists them, apart from the sequence. |  |
+| `modification_sites` |  | The positions of the listed modifications, as the vendor writes them. |  |
+| `charge` | MS:1000041 | The precursor's charge state, as the vendor reports it (PSI-MS MS:1000041, charge state). |  |
 
 ### Requirements
 
@@ -1527,10 +1526,10 @@ How to read a set:
 
 ### Keys
 
-| Key | PSI-MS | Definition |
-| --- | --- | --- |
-| `group` |  | The experimental group a sample belongs to: prolfqua's group, MSstats' Condition. |
-| `subject` |  | The biological subject a sample comes from; one value across groups marks a repeated subject: prolfqua's subject, MSstats' BioReplicate. |
+| Key | PSI-MS | Definition | Consumer |
+| --- | --- | --- | --- |
+| `group` |  | The experimental group a sample belongs to: prolfqua's group, MSstats' Condition. | [Reference](https://github.com/prolfqua/prolfquapp/blob/master/R/R6_AnnotationProcessor.R#L109-L111) |
+| `subject` |  | The biological subject a sample comes from; one value across groups marks a repeated subject: prolfqua's subject, MSstats' BioReplicate. | [Reference](https://github.com/prolfqua/prolfquapp/blob/master/R/R6_AnnotationProcessor.R#L109-L111) |
 
 ### Requirements
 
@@ -1572,18 +1571,18 @@ How to read a set:
 
 ### Keys
 
-| Key | PSI-MS | Definition |
-| --- | --- | --- |
-| `q_value` |  | The smallest false discovery rate at which this identification is accepted; lower is better. In layers per run; in var across the whole experiment. |
-| `library_q_value` |  | The q-value of the identification's spectral-library entry, built across all runs; lower is better. |
-| `decoy` |  | The vendor marks the feature as a decoy; APB2 normalizes the mark to apb_Decoy. A vendor that marks no decoys has no row. |
-| `matched_proteins` |  | The ';'-joined ids of the FASTA proteins containing the peptide. |
-| `matched_organisms` |  | Sorted, ';'-joined organism mnemonics of the FASTA proteins containing the peptide, e.g. HUMAN;YEAST; they decide the feature's species. |
-| `matched_contaminant` |  | A FASTA protein containing the peptide is a contaminant entry of the FASTA. |
-| `vendor_proteins` |  | The proteins the vendor lists for the feature, in the vendor's own column. |
-| `vendor_organisms` |  | Sorted, ';'-joined organism mnemonics of the proteins the vendor lists, found in the FASTA, e.g. HUMAN;YEAST; they decide the feature's species. |
-| `vendor_contaminant` |  | A protein the vendor lists is a contaminant entry of the FASTA. |
-| `marked_contaminant` |  | The vendor marks the feature as a contaminant it flags or adds itself; APB2 normalizes the mark to apb_Contaminant. A vendor that marks no contaminants has no row. |
+| Key | PSI-MS | Definition | Consumer |
+| --- | --- | --- | --- |
+| `q_value` |  | The smallest false discovery rate at which this identification is accepted; lower is better. In layers per run; in var across the whole experiment. | [Reference](https://github.com/anndata-omics-bridge/apb-proteobench/blob/1387fd212f1c5495ff64b4f596ce41800a2946ce/src/apb_proteobench/entrapment.py#L31-L34) |
+| `library_q_value` |  | The q-value of the identification's spectral-library entry, built across all runs; lower is better. | [Reference](https://github.com/anndata-omics-bridge/apb-proteobench/blob/1387fd212f1c5495ff64b4f596ce41800a2946ce/src/apb_proteobench/entrapment.py#L31-L34) |
+| `decoy` |  | The vendor marks the feature as a decoy; APB2 normalizes the mark to apb_Decoy. A vendor that marks no decoys has no row. | [Reference](https://github.com/anndata-omics-bridge/apb-proteobench/blob/1387fd212f1c5495ff64b4f596ce41800a2946ce/docs/configuration.md#fields-used-by-scoring) |
+| `matched_proteins` |  | The ';'-joined ids of the FASTA proteins containing the peptide. | [Reference](https://github.com/anndata-omics-bridge/apb-proteobench/blob/1387fd212f1c5495ff64b4f596ce41800a2946ce/docs/configuration.md#fields-used-by-scoring) |
+| `matched_organisms` |  | Sorted, ';'-joined organism mnemonics of the FASTA proteins containing the peptide, e.g. HUMAN;YEAST; they decide the feature's species. | [Reference](https://github.com/anndata-omics-bridge/apb-proteobench/blob/1387fd212f1c5495ff64b4f596ce41800a2946ce/docs/configuration.md#fields-used-by-scoring) |
+| `matched_contaminant` |  | A FASTA protein containing the peptide is a contaminant entry of the FASTA. | [Reference](https://github.com/anndata-omics-bridge/apb-proteobench/blob/1387fd212f1c5495ff64b4f596ce41800a2946ce/docs/configuration.md#fields-used-by-scoring) |
+| `vendor_proteins` |  | The proteins the vendor lists for the feature, in the vendor's own column. | [Reference](https://github.com/anndata-omics-bridge/apb-proteobench/blob/1387fd212f1c5495ff64b4f596ce41800a2946ce/docs/configuration.md#fields-used-by-scoring) |
+| `vendor_organisms` |  | Sorted, ';'-joined organism mnemonics of the proteins the vendor lists, found in the FASTA, e.g. HUMAN;YEAST; they decide the feature's species. | [Reference](https://github.com/anndata-omics-bridge/apb-proteobench/blob/1387fd212f1c5495ff64b4f596ce41800a2946ce/docs/configuration.md#fields-used-by-scoring) |
+| `vendor_contaminant` |  | A protein the vendor lists is a contaminant entry of the FASTA. | [Reference](https://github.com/anndata-omics-bridge/apb-proteobench/blob/1387fd212f1c5495ff64b4f596ce41800a2946ce/docs/configuration.md#fields-used-by-scoring) |
+| `marked_contaminant` |  | The vendor marks the feature as a contaminant it flags or adds itself; APB2 normalizes the mark to apb_Contaminant. A vendor that marks no contaminants has no row. | [Reference](https://github.com/anndata-omics-bridge/apb-proteobench/blob/1387fd212f1c5495ff64b4f596ce41800a2946ce/docs/configuration.md#fields-used-by-scoring) |
 
 ### Requirements
 

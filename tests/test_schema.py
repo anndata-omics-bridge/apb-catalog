@@ -35,7 +35,20 @@ def test_the_packaged_and_toy_plugin_data_load_clean(caplog: pytest.LogCaptureFi
 
 def test_the_format_version_is_the_schemas() -> None:
     """The ``format`` view holds the tables' format version."""
-    assert catalog_version() == "0.36"
+    assert catalog_version() == "0.37"
+
+
+def test_consumer_references_belong_to_keys_and_mapping_notes_are_optional() -> None:
+    tables = load_tables(DATA, {})
+    assert all("evidence_url" not in field for field in tables.fields)
+    assert any(field["basis"] is None for field in tables.fields)
+    assert any(field["basis"] for field in tables.fields)
+    for key in tables.keys:
+        url = key["evidence_url"]
+        if key["set"] == "alphapepttools":
+            assert url and "/MannLabs/alphabase/" in url and "/psm_reader/keys.py#L" in url
+        if key["set"] == "proteobench":
+            assert url and "/apb-proteobench/" in url
 
 
 def _read(folder: Path, table: str) -> Rows:
@@ -145,6 +158,12 @@ BREAKS: list[tuple[str, str, Break, str]] = [
         "check_key_has_location",
     ),
     (
+        "key reference is not a web address",
+        "keys",
+        _edit(_first, evidence_url="file:///tmp/doc"),
+        "key_reference",
+    ),
+    (
         "key empty definition",
         "keys",
         _edit(_set("abundance_alpha"), definition=""),
@@ -195,7 +214,6 @@ BREAKS: list[tuple[str, str, Break, str]] = [
         _add(lambda rows: dict(rows[0])),
         "UNIQUE constraint failed: fields.set, fields.source",
     ),
-    ("empty basis", "fields", _edit(_first, basis=""), "NOT NULL constraint failed: fields.basis"),
     ("source without version", "fields", _edit(_first, source="DIA-NN"), "source_pattern"),
     ("var name with table", "fields", _edit(VAR, name="T/x"), "name_by_slot"),
     ("layer name with column", "fields", _edit(LAYER, name="L/x"), "name_by_slot"),

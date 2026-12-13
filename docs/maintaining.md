@@ -6,12 +6,18 @@ The CSV tables under `src/apb_catalog/data/` are the source of truth, one file p
 | --- | --- |
 | `schema.sql` | The one description of the tables: their columns, each column's meaning as the comment ending its line, the rules on them, and the format version as the view `format` |
 | `sets.csv` | One row per set: its prefix, which asks the set alone as `c:q_value`, what its fields are, its purpose, its users, and the app that writes fields of the set, if one does |
-| `keys.csv` | The root of a set: its keys, each with its PSI-MS terms and its definition |
+| `keys.csv` | The root of a set: its keys, each with its PSI-MS terms, definition and an optional `evidence_url` for the consumer |
 | `key_locations.csv` | Where each key may appear (`protein/layers`, or `*/obs` for every level) and how strongly consumers need it there. A key location may exist before any field maps it; loading logs a notice for it |
-| `fields.csv` | One row per mapping of a key to a field: its source (the quantification software, with every column its APB2 rule writes; the set's app, such as apb-fasta; or `annotation:<convention>` for sample-annotation fields found by column prefix), the version it holds for, where it lives, the key, and its evidence |
+| `fields.csv` | One row per mapping of a key to a field: its source (the quantification software, with every column its APB2 rule writes; the set's app, such as apb-fasta; or `annotation:<convention>` for sample-annotation fields found by column prefix), the version it holds for, where it lives, the key and an optional note explaining that mapping |
 | `versions.csv` | The software versions APB2 has a rule for: the label entries name, and the rule's version pattern a converted result stores; written by `make versions` from APB2's packaged rules |
 
 A version's levels are the levels its packaged entries name; a set with vendor entries reviews every one. Nothing reads APB2's parse rules at runtime: `make versions` and the tests read them when the catalog is written.
+
+## Updating plugin tables to format 0.37
+
+Move each consumer reference to the matching `(set, key)` in `keys.csv`. Append `evidence_url` after `definition` and remove it from `fields.csv`. Keep `basis` as the last field column and leave it empty unless the mapping needs explanation. Vendor references belong in `evidence_urls` on the corresponding APB2 column or layer.
+
+Resolution snapshots still use version 0.11. New entries use the mapping note or, when absent, the key definition as their required basis. Earlier snapshots retain their recorded sources.
 
 ## After an APB2 rule change
 
@@ -34,15 +40,15 @@ Then run `make docs-tables`.
 One row in `fields.csv`:
 
 ```csv
-set,source,location,name,key,basis,evidence_url
-confidence_alpha,DIA-NN/2.x,peptidoform_ion/layers,PEP/-,pep,"DIA-NN README: 'run-specific posterior error probability for the precursor'.",https://github.com/vdemichev/DiaNN#main-output-reference
+set,source,location,name,key,basis
+confidence_alpha,DIA-NN/2.x,peptidoform_ion/layers,PEP/-,pep,
 ```
 
 | Column | Holds |
 | --- | --- |
 | `source`, `location`, `name` | Who writes the field and where it lives, built as CPE names are, two fields each: `<source>/<version>`, `<level>/<slot>`, `<layer or table>/<column>`; joined by `/` they are the entry id. `test_an_entry_id_names_where_its_field_lives` checks the grammar |
 | `key` | A key `key_locations.csv` places at this location. One field with two meanings, such as a protein column APB2 marks `protein_assignment` and `fasta_accessions`, is two rows, one per key |
-| `basis`, `evidence_url` | Why the meaning holds, and where it is stated |
+| `basis` | Optional explanation specific to this mapping. Keep source units, interpretation and vendor links on the APB2 parse rule |
 
 | Id part | Holds |
 | --- | --- |
@@ -57,7 +63,7 @@ The load fails when a row breaks a rule of `schema.sql` ([Checks](#checks)). A k
 ## Adding a set
 
 1. Add its row, with a prefix no other set has (lowercase, not `v`), its definition, its purpose and its users, to `sets.csv`; an app that writes fields of the set goes in `producer`, `requires` and `instruction`
-2. Add its keys to `keys.csv`, each with its definition, and each key at every location it may appear at to `key_locations.csv`, with its requirement where consumers need it; one key per meaning an application asks for by name
+2. Add its keys to `keys.csv`, each with its definition and, when available, one link to the consumer documentation, and each key at every location it may appear at to `key_locations.csv`, with its requirement where consumers need it; one key per meaning an application asks for by name
 3. Add its entries to `fields.csv`, each mapping a key at one of its locations
 4. Catalog only the fields its consumer reads, or, for a set that qualifies an APB2 role, every field with that role
 5. Add a section with its generated-block markers to `docs/sets.md`, then run `make docs-tables`

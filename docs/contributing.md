@@ -10,12 +10,12 @@ A set covers one topic, such as `abundance_alpha` or `confidence_alpha`:
 | --- | --- | --- |
 | Keys | The root, `keys.csv`: the names an application asks by, each with its definition | `intensity`: an intensity the software never normalizes |
 | Key locations | `key_locations.csv`: the levels and slots each key may appear at and, optionally, how strongly the application needs it there: `required`, `recommended` or `optional` | `intensity` at `peptidoform_ion/layers`, recommended |
-| Entries | `fields.csv`: for each software version, the column that holds a key, with the tool's documentation as evidence | DIA-NN 2.x: `Precursor_Quantity` |
+| Entries | `fields.csv`: for each software version, the column that holds a key, with an optional note about the mapping | DIA-NN 2.x: `Precursor_Quantity` |
 
 Two people fill a set:
 
 - the application developer writes the keys the application needs, where, and how strongly, before any software maps them; a key location no entry maps yet loads with a notice
-- the integrator writes the entries for each software version and quotes the tool's documentation
+- the integrator maps each software version and documents the vendor columns in its APB2 parse rule
 
 `apb-catalog check SET_NAME` then reports, for every software version APB2 converts, which required or recommended terms it lacks. The [catalog viewer](https://apps-dev.bfabric.org/proteobridge/apb-catalog/) shows every set in the browser.
 
@@ -62,20 +62,20 @@ peak_qc,pqc,Retention time and peak width of an ion in one run.,"Peak-shape QC: 
 
 </details>
 
-`keys.csv` is where the set starts: the keys the app asks by, before any software maps them, each with what it means and its PSI-MS terms, left empty here.
+`keys.csv` is where the set starts: the keys the app asks by, before any software maps them, each with a definition and optional PSI-MS terms. Use `evidence_url` for the consumer documentation that defines or uses the key. Leave it empty when no such reference is available.
 
-| `key` | `cv_accession` | `definition` |
-| --- | --- | --- |
-| `retention_time` | | Where the ion eluted in this run: the apex of its elution peak. |
-| `peak_fwhm` | | The width of the elution peak at half its maximum height. |
+| `key` | `cv_accession` | `definition` | `evidence_url` |
+| --- | --- | --- | --- |
+| `retention_time` | | Where the ion eluted in this run: the apex of its elution peak. | |
+| `peak_fwhm` | | The width of the elution peak at half its maximum height. | |
 
 <details markdown>
 <summary>The CSV file: <code>keys.csv</code></summary>
 
 ```csv
-set,key,cv_accession,definition
-peak_qc,retention_time,,Where the ion eluted in this run: the apex of its elution peak.
-peak_qc,peak_fwhm,,The width of the elution peak at half its maximum height.
+set,key,cv_accession,definition,evidence_url
+peak_qc,retention_time,,Where the ion eluted in this run: the apex of its elution peak.,
+peak_qc,peak_fwhm,,The width of the elution peak at half its maximum height.,
 ```
 
 </details>
@@ -98,24 +98,24 @@ peak_qc,peak_fwhm,peptidoform_ion/layers,recommended
 
 </details>
 
-`fields.csv` maps the keys to columns: one row per column a software writes. `source`, `location` and `name` say who writes the column and where it lives, as `<source>/<version>`, `<level>/<slot>` and `<layer or table>/<column>` (see [An entry](maintaining.md#an-entry)); then come the key and the evidence. Version `*` holds for every version; DIA-NN reports `FWHM` only from 2.x, so that entry names the label `2.x`.
+`fields.csv` maps the keys to columns: one row per column a software writes. `source`, `location` and `name` say who writes the column and where it lives, as `<source>/<version>`, `<level>/<slot>` and `<layer or table>/<column>` (see [An entry](maintaining.md#an-entry)); then come the key and an optional `basis` explaining a particular mapping. Document the vendor column, including its units and `evidence_urls`, in the APB2 parse rule. Version `*` holds for every version; DIA-NN reports `FWHM` only from 2.x, so that entry names the label `2.x`.
 
-| `source` | `location` | `name` | `key` | `basis` | `evidence_url` |
-| --- | --- | --- | --- | --- | --- |
-| `DIA-NN/*` | `peptidoform_ion/layers` | `RT/-` | `retention_time` | DIA-NN README: the observed precursor retention time, in minutes. | [DIA-NN README](https://github.com/vdemichev/DiaNN#main-output-reference) |
-| `DIA-NN/2.x` | `peptidoform_ion/layers` | `FWHM/-` | `peak_fwhm` | DIA-NN README: the estimated peak width at half maximum, in minutes. | [DIA-NN README](https://github.com/vdemichev/DiaNN#main-output-reference) |
-| `FragPipe/*` | `peptidoform_ion/layers` | `Apex_Retention_Time/-` | `retention_time` | FragPipe outputs: the retention time of the precursor's apex intensity; the unit depends on the instrument. | [FragPipe outputs](https://fragpipe.nesvilab.org/docs/tutorial_fragpipe_outputs.html) |
-| `FragPipe/*` | `peptidoform_ion/layers` | `Retention_Time_FWHM/-` | `peak_fwhm` | FragPipe outputs: the width of the precursor's elution peak at half maximum; the unit depends on the instrument. | [FragPipe outputs](https://fragpipe.nesvilab.org/docs/tutorial_fragpipe_outputs.html) |
+| `source` | `location` | `name` | `key` | `basis` |
+| --- | --- | --- | --- | --- |
+| `DIA-NN/*` | `peptidoform_ion/layers` | `RT/-` | `retention_time` | |
+| `DIA-NN/2.x` | `peptidoform_ion/layers` | `FWHM/-` | `peak_fwhm` | |
+| `FragPipe/*` | `peptidoform_ion/layers` | `Apex_Retention_Time/-` | `retention_time` | |
+| `FragPipe/*` | `peptidoform_ion/layers` | `Retention_Time_FWHM/-` | `peak_fwhm` | |
 
 <details markdown>
 <summary>The CSV file: <code>fields.csv</code></summary>
 
 ```csv
-set,source,location,name,key,basis,evidence_url
-peak_qc,DIA-NN/*,peptidoform_ion/layers,RT/-,retention_time,"DIA-NN README: the observed precursor retention time, in minutes.",https://github.com/vdemichev/DiaNN#main-output-reference
-peak_qc,DIA-NN/2.x,peptidoform_ion/layers,FWHM/-,peak_fwhm,"DIA-NN README: the estimated peak width at half maximum, in minutes.",https://github.com/vdemichev/DiaNN#main-output-reference
-peak_qc,FragPipe/*,peptidoform_ion/layers,Apex_Retention_Time/-,retention_time,FragPipe outputs: the retention time of the precursor's apex intensity; the unit depends on the instrument.,https://fragpipe.nesvilab.org/docs/tutorial_fragpipe_outputs.html
-peak_qc,FragPipe/*,peptidoform_ion/layers,Retention_Time_FWHM/-,peak_fwhm,FragPipe outputs: the width of the precursor's elution peak at half maximum; the unit depends on the instrument.,https://fragpipe.nesvilab.org/docs/tutorial_fragpipe_outputs.html
+set,source,location,name,key,basis
+peak_qc,DIA-NN/*,peptidoform_ion/layers,RT/-,retention_time,
+peak_qc,DIA-NN/2.x,peptidoform_ion/layers,FWHM/-,peak_fwhm,
+peak_qc,FragPipe/*,peptidoform_ion/layers,Apex_Retention_Time/-,retention_time,
+peak_qc,FragPipe/*,peptidoform_ion/layers,Retention_Time_FWHM/-,peak_fwhm,
 ```
 
 </details>
@@ -158,7 +158,7 @@ A set with entries for some tools reviews them only. `apb-catalog check peak_qc`
 
 ## Keys
 
-A key names one meaning, the one an app asks for by name; one column with two meanings is two entries, one per key. The catalog returns a value as the tool reports it, in the tool's unit: DIA-NN's `RT` is in minutes, FragPipe's `Apex_Retention_Time` in the instrument's unit, and the basis says so. Give a meaning its own key only when an app asks for it by name, as abundance's `intensity_ms1` names an intensity measured on MS1.
+A key names one meaning, the one an app asks for by name; one column with two meanings is two entries, one per key. The catalog returns a value as the tool reports it, in the tool's unit: DIA-NN's `RT` is in minutes, FragPipe's `Apex_Retention_Time` in the instrument's unit, as documented in the parse rules. Give a meaning its own key only when an app asks for it by name, as abundance's `intensity_ms1` names an intensity measured on MS1.
 
 ## Getting started
 

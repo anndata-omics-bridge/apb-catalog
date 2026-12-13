@@ -77,10 +77,15 @@ class Vocabulary:
 def _keys(sources: LoadedSet) -> str:
     """Every key of the set, its PSI-MS terms and what it means."""
     rows = [
-        [_code(found.key), ", ".join(found.cv_accession), found.definition]
+        [
+            _code(found.key),
+            ", ".join(found.cv_accession),
+            found.definition,
+            f"[Reference]({found.evidence_url})" if found.evidence_url else "",
+        ]
         for found in sources.keys
     ]
-    return _table(["Key", "PSI-MS", "Definition"], rows)
+    return _table(["Key", "PSI-MS", "Definition", "Consumer"], rows)
 
 
 # ------------------------------------------------------------------------------- requirements
