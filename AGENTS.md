@@ -2,6 +2,12 @@
 
 The closest `AGENTS.md` wins. Explicit user instructions override this file.
 
+## Testing on the Mac and on 39
+
+Local tests on the Mac may use uncommitted changes. 39 is our CI host. Commit and push all required repositories first. Build Docker from those revisions on 39 or in remote CI, verify the digest and source revisions, then deploy that image on 39. Test only inside the deployed image. Never copy local code, builds or images to 39. Record the digest, revisions and workflow with the results.
+
+The Custom entrapment rule stores one submission-wide observation. Map its q-values to `layers.q_value` and keep this confidence-only matrix out of the abundance set.
+
 ## Verified commands
 
 | Task | Command |
