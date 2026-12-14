@@ -222,8 +222,10 @@ def synthetic_level(
         var.setdefault(str(column["name"]), _values(str(column.get("type", "string")), FEATURES))
     abundance: dict[str, pl.DataFrame] = {}
     auxiliary: dict[str, pl.DataFrame] = {}
-    measurements = cast(dict[str, list[dict[str, JsonValue]]], declared["measurements"])
-    for offset, layer in enumerate(measurements["layers"]):
+    measurements = cast(Declaration, declared["measurements"])
+    primary = str(measurements["primary_layer"])
+    layers = cast(list[Declaration], measurements["layers"])
+    for offset, layer in enumerate(layers):
         if layer.get("encoding_mode") == "factor":
             continue
         values = _layer(offset, integer=layer.get("type") == "integer")
@@ -232,17 +234,25 @@ def synthetic_level(
     uns: dict[str, JsonValue] = {}
     if stored:
         uns["provenance"] = {"rule_json": packaged_rule_declarations()[(rule, level)][0]}
-    return ParsedLevel.build(
+    # ParsedLevel.build assigns the abundance role to the primary matrix. A
+    # confidence-only result stores its q-values there without that semantic role.
+    confidence_only = primary not in abundance
+    if confidence_only:
+        abundance[primary] = auxiliary.pop(primary)
+    result = ParsedLevel.build(
         pl.DataFrame(obs),
         axis["obs_keys"],
         pl.DataFrame(var),
         axis["var_keys"],
         _roles(declared),
-        primary_layer=next(iter(abundance)),
+        primary_layer=primary,
         abundance=abundance,
         auxiliary=auxiliary,
         uns=uns,
     )
+    if confidence_only:
+        result.layers[primary] = replace(result.layers[primary], semantic_roles=())
+    return result
 
 
 def _values(kind: str, size: int) -> list[object]:

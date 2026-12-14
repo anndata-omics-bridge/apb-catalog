@@ -24,7 +24,7 @@ def test_without_arguments_every_set_is_listed(
     assert _run() == 0
     output = capsys.readouterr().out
     assert f"{toy_set} (toy:): 22 entries, requirements" in output
-    assert "confidence_alpha (c:): 26 entries, requirements" in output
+    assert "confidence_alpha (c:): 27 entries, requirements" in output
 
 
 def test_a_set_without_keys_is_coverage_only(

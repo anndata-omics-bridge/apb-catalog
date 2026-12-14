@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from scripts.build_bundle import build
+from scripts.build_bundle import build, synthetic_level
 
 from apb_catalog.source import SCHEMA, catalog_tables, packaged_descriptions
 from tests.conftest import TESTS
@@ -50,6 +50,12 @@ def _held(folder: Path) -> list[str]:
         for path in folder.rglob("*")
         if path.is_file() and path != folder / "manifest.json"
     )
+
+
+def test_custom_entrapment_bundle_preserves_the_q_value_role() -> None:
+    level = synthetic_level("pb_custom_entrapment/rules.json", "peptidoform_ion")
+    assert level.primary_layer_name == "Q_Value"
+    assert "abundance" not in level.layers["Q_Value"].semantic_roles
 
 
 def test_the_manifest_lists_every_file_each_bundle_holds(bundles: tuple[Path, Path]) -> None:

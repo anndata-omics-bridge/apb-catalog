@@ -528,6 +528,14 @@ def test_proteobench_offers_each_precursor_q_value_by_key_and_location() -> None
     assert maxquant.levels["peptidoform_ion"].layers.keys() == set()
 
 
+def test_custom_entrapment_exposes_one_q_value_and_no_intensity() -> None:
+    parsed = _result("pb_custom_entrapment/rules.json", ["Q_Value"])
+    ion = DataCatalog(parsed, "proteobench").levels["peptidoform_ion"]
+    assert ion.layers.keys() == {"q_value"}
+    assert ion.layers.name("q_value") == "Q_Value"
+    assert DataCatalog(parsed, "abundance_alpha").levels["peptidoform_ion"].layers.keys() == set()
+
+
 def test_abundance_finds_the_un_normalized_layer_where_one_exists() -> None:
     """DIA-NN writes its precursor quantity before and after normalization; PEAKS only after."""
     layers = ["Precursor_Normalised", "Precursor_Quantity", "Ms1_Area", "Ms1_Normalised"]

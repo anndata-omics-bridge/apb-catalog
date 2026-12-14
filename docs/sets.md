@@ -7,16 +7,16 @@ Every packaged set, generated from `src/apb_catalog/data/` by `make docs-tables`
 | Set | Holds | Used by | Entries |
 | --- | --- | --- | --- |
 | [`abundance_alpha`](#abundance_alpha) | What each layer an APB2 rule marks abundance measures, and whether the software normalizes it across runs. | apb-proteobench: modules that ask for an abundance normalization, such as dia_plasma | 45 |
-| [`alphapepttools`](#alphapepttools) | The AlphaPeptTools export's columns under alphabase's names, so alphapepttools reads them with var_columns. | apb-export: the AlphaPeptTools target's precursor columns and layers | 140 |
-| [`apb_alpha`](#apb_alpha) | The fields apb2 convert writes for every vendor, asked for by kind: ProForma identifiers, decoy and contaminant flags and role columns. | apb-export: export rules ask for APB's own columns by kind | 174 |
+| [`alphapepttools`](#alphapepttools) | The AlphaPeptTools export's columns under alphabase's names, so alphapepttools reads them with var_columns. | apb-export: the AlphaPeptTools target's precursor columns and layers | 144 |
+| [`apb_alpha`](#apb_alpha) | The fields apb2 convert writes for every vendor, asked for by kind: ProForma identifiers, decoy and contaminant flags and role columns. | apb-export: export rules ask for APB's own columns by kind | 179 |
 | [`chromatography_alpha`](#chromatography_alpha) | Retention times, elution-peak bounds and peak widths, with the unit the software reports them in. | apb-export: QPX feature retention times in seconds for pMultiQC | 58 |
-| [`confidence_alpha`](#confidence_alpha) | How likely each identification, or the signal quantified for it, is correct: PEP and q-values per run and per feature. | apb-aggregate: confidence-weighted rollups rlm_confidence_case and rlm_confidence_precision<br>apb-export: the prolfqua target's qValue, pg_qValue and pg_qValue_experiment layers and the msmu target's q_value layer | 26 |
+| [`confidence_alpha`](#confidence_alpha) | How likely each identification, or the signal quantified for it, is correct: PEP and q-values per run and per feature. | apb-aggregate: confidence-weighted rollups rlm_confidence_case and rlm_confidence_precision<br>apb-export: the prolfqua target's qValue, pg_qValue and pg_qValue_experiment layers and the msmu target's q_value layer | 27 |
 | [`evidence_alpha`](#evidence_alpha) | How many peptides each protein group rests on, as the software counts them. | apb-export: the prolfqua_protein target's nr_children | 1 |
 | [`fasta_peptides_alpha`](#fasta_peptides_alpha) | apb-fasta's peptide verification, asked for by kind, once apb-fasta verify-peptides has run on the result. | apb-export: the FASTA columns of its prolfqua, exploreDE, AlphaPeptTools and QFeatures exports and its contaminant flag<br>apb-aggregate: the proteotypic filter<br>apb-proteobench: species and contaminants | 28 |
 | [`fasta_proteins_alpha`](#fasta_proteins_alpha) | apb-fasta's protein annotation, asked for by kind, once apb-fasta merge-annotations has run on the result. | apb-export: gene names, descriptions and organisms in its Perseus, exploreDE and ProteoPy exports, protein and ion level | 8 |
-| [`identity_alpha`](#identity_alpha) | Each feature's vendor sequence, modifications and charge, so an export or a comparison reads the vendor's value instead of parsing ProForma. | apb-export: the MSstats, msmu and QPX targets' precursor charge | 62 |
+| [`identity_alpha`](#identity_alpha) | Each feature's vendor sequence, modifications and charge, so an export or a comparison reads the vendor's value instead of parsing ProForma. | apb-export: the MSstats, msmu and QPX targets' precursor charge | 64 |
 | [`obs_annotation_alpha`](#obs_annotation_alpha) | Each run's group and subject, whichever sample table supplied them. | apb-export: export rules ask for sample groups and subjects | 7 |
-| [`proteobench`](#proteobench) | What ProteoBench scoring reads, in its terms: entrapment q-values, and species, contaminants, decoys and proteins for both protein sources. | apb-proteobench: run entrapment, and run quant --proteins matched (scoring variant A) or --proteins vendor (scoring variant B) | 55 |
+| [`proteobench`](#proteobench) | What ProteoBench scoring reads, in its terms: entrapment q-values, and species, contaminants, decoys and proteins for both protein sources. | apb-proteobench: run entrapment, and run quant --proteins matched (scoring variant A) or --proteins vendor (scoring variant B) | 56 |
 
 <!-- end of generated block: sets -->
 
@@ -127,6 +127,7 @@ How to read a set:
 | MetaMorpheus | 1.x | ✓ | · | · | · | · | warn |
 | MSAngel | 2.x | ✓ | ✓ | · | · | · | pass |
 | pb_custom | any | · | · | · | · | ✓ | warn |
+| pb_custom_entrapment | any | · | · | · | · | · | warn |
 | PEAKS | 13 | ✓ | · | · | · | · | warn |
 | ProlineStudio | 2.x | ✓ | · | · | · | · | warn |
 | quantms | 1.x | · | ✓ | · | · | · | pass |
@@ -295,6 +296,7 @@ How to read a set:
 | MetaMorpheus | 1.x | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · | pass |
 | MSAngel | 2.x | ✓ | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | ✓ | ✓ | ✓ | · | · | pass |
 | pb_custom | any | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | ✓ | · | · | · | warn |
+| pb_custom_entrapment | any | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | · | · | · | · | warn |
 | PEAKS | 13 | ✓ | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | · | ✓ | ✓ | · | · | warn |
 | ProlineStudio | 2.x | ✓ | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | · | ✓ | ✓ | ✓ | · | · | pass |
 | quantms | 1.x | · | · | · | · | ✓ | ✓ | ✓ | ✓ | · | · | ✓ | ✓ | ✓ | · | · | · | pass |
@@ -321,6 +323,7 @@ How to read a set:
 |  | MetaMorpheus | 1.x | `ProForma_ion` | peptidoform_ion |
 |  | MSAngel | 2.x | `ProForma_ion` | peptidoform_ion |
 |  | pb_custom | any | `ProForma_ion` | peptidoform_ion |
+|  | pb_custom_entrapment | any | `ProForma_ion` | peptidoform_ion |
 |  | PEAKS | 13 | `ProForma_ion` | peptidoform_ion |
 |  | ProlineStudio | 2.x | `ProForma_ion` | peptidoform_ion |
 |  | quantms | 1.x | `ProForma_ion` | peptidoform_ion |
@@ -341,6 +344,7 @@ How to read a set:
 |  | MetaMorpheus | 1.x | `ProForma_peptide` | peptidoform_ion |
 |  | MSAngel | 2.x | `ProForma_peptide` | peptidoform_ion |
 |  | pb_custom | any | `ProForma_peptide` | peptidoform_ion |
+|  | pb_custom_entrapment | any | `ProForma_peptide` | peptidoform_ion |
 |  | PEAKS | 13 | `ProForma_peptide` | peptidoform_ion |
 |  | ProlineStudio | 2.x | `ProForma_peptide` | peptidoform_ion |
 |  | quantms | 1.x | `ProForma_peptide` | peptidoform_ion |
@@ -361,6 +365,7 @@ How to read a set:
 |  | MetaMorpheus | 1.x | `ProForma_peptidoform` | peptidoform_ion |
 |  | MSAngel | 2.x | `ProForma_peptidoform` | peptidoform_ion |
 |  | pb_custom | any | `ProForma_peptidoform` | peptidoform_ion |
+|  | pb_custom_entrapment | any | `ProForma_peptidoform` | peptidoform_ion |
 |  | PEAKS | 13 | `ProForma_peptidoform` | peptidoform_ion |
 |  | ProlineStudio | 2.x | `ProForma_peptidoform` | peptidoform_ion |
 |  | quantms | 1.x | `ProForma_peptidoform` | peptidoform_ion |
@@ -383,6 +388,7 @@ How to read a set:
 |  | MetaMorpheus | 1.x | `Precursor_Charge` | peptidoform_ion |
 |  | MSAngel | 2.x | `master_quant_peptide_ion_charge` | peptidoform_ion |
 |  | pb_custom | any | `Charge` | peptidoform_ion |
+|  | pb_custom_entrapment | any | `Charge` | peptidoform_ion |
 |  | PEAKS | 13 | `z` | peptidoform_ion |
 |  | ProlineStudio | 2.x | `master_quant_peptide_ion_charge` | peptidoform_ion |
 |  | quantms | 1.x | `PrecursorCharge` | peptidoform_ion |
@@ -623,6 +629,7 @@ How to read a set:
 | MetaMorpheus | 1.x | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | pass |
 | MSAngel | 2.x | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | pass |
 | pb_custom | any | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | warn |
+| pb_custom_entrapment | any | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | warn |
 | PEAKS | 13 | ✓ | ✓ | ✓ | ✓ | ✓ | · | ✓ | warn |
 | ProlineStudio | 2.x | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | pass |
 | quantms | 1.x | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | pass |
@@ -665,6 +672,7 @@ How to read a set:
 |  | MetaMorpheus | 1.x | `ProForma_peptide` | peptidoform_ion |
 |  | MSAngel | 2.x | `ProForma_peptide` | peptidoform_ion |
 |  | pb_custom | any | `ProForma_peptide` | peptidoform_ion |
+|  | pb_custom_entrapment | any | `ProForma_peptide` | peptidoform_ion |
 |  | PEAKS | 13 | `ProForma_peptide` | peptidoform_ion |
 |  | ProlineStudio | 2.x | `ProForma_peptide` | peptidoform_ion |
 |  | quantms | 1.x | `ProForma_peptide` | peptidoform_ion |
@@ -687,6 +695,7 @@ How to read a set:
 |  | MetaMorpheus | 1.x | `ProForma_peptidoform` | peptidoform_ion |
 |  | MSAngel | 2.x | `ProForma_peptidoform` | peptidoform_ion |
 |  | pb_custom | any | `ProForma_peptidoform` | peptidoform_ion |
+|  | pb_custom_entrapment | any | `ProForma_peptidoform` | peptidoform_ion |
 |  | PEAKS | 13 | `ProForma_peptidoform` | peptidoform_ion |
 |  | ProlineStudio | 2.x | `ProForma_peptidoform` | peptidoform_ion |
 |  | quantms | 1.x | `ProForma_peptidoform` | peptidoform_ion |
@@ -715,6 +724,7 @@ How to read a set:
 |  | MetaMorpheus | 1.x | `ProForma_ion` | peptidoform_ion |
 |  | MSAngel | 2.x | `ProForma_ion` | peptidoform_ion |
 |  | pb_custom | any | `ProForma_ion` | peptidoform_ion |
+|  | pb_custom_entrapment | any | `ProForma_ion` | peptidoform_ion |
 |  | PEAKS | 13 | `ProForma_ion` | peptidoform_ion |
 |  | ProlineStudio | 2.x | `ProForma_ion` | peptidoform_ion |
 |  | quantms | 1.x | `ProForma_ion` | peptidoform_ion |
@@ -745,6 +755,7 @@ How to read a set:
 |  | MetaMorpheus | 1.x | `apb_Decoy` | peptidoform_ion |
 |  | MSAngel | 2.x | `apb_Decoy` | protein, peptidoform_ion |
 |  | pb_custom | any | `apb_Decoy` | peptidoform_ion |
+|  | pb_custom_entrapment | any | `apb_Decoy` | peptidoform_ion |
 |  | PEAKS | 13 | `apb_Decoy` | peptidoform_ion |
 |  | ProlineStudio | 2.x | `apb_Decoy` | peptidoform_ion |
 |  | quantms | 1.x | `apb_Decoy` | peptidoform_ion |
@@ -768,6 +779,7 @@ How to read a set:
 |  | MetaMorpheus | 1.x | `apb_Contaminant` | peptidoform_ion |
 |  | MSAngel | 2.x | `apb_Contaminant` | protein, peptidoform_ion |
 |  | pb_custom | any | `apb_Contaminant` | peptidoform_ion |
+|  | pb_custom_entrapment | any | `apb_Contaminant` | peptidoform_ion |
 |  | PEAKS | 13 | `apb_Contaminant` | peptidoform_ion |
 |  | ProlineStudio | 2.x | `apb_Contaminant` | peptidoform_ion |
 |  | quantms | 1.x | `apb_Contaminant` | peptidoform_ion |
@@ -908,6 +920,7 @@ How to read a set:
 | MetaMorpheus | 1.x | ✓ | · | · | · | ✓ | ✓ | · | · | · | · | ✓ | · | · | · | · | · | pass |
 | MSAngel | 2.x | ✓ | · | · | · | · | · | ✓ | · | · | · | · | · | · | ✓ | · | ✓ | pass |
 | pb_custom | any | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | warn |
+| pb_custom_entrapment | any | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | warn |
 | PEAKS | 13 | ✓ | · | · | · | · | · | · | · | · | · | · | · | · | ✓ | · | · | pass |
 | ProlineStudio | 2.x | ✓ | · | · | · | · | · | ✓ | · | · | · | · | · | · | ✓ | · | ✓ | pass |
 | quantms | 1.x | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | · | warn |
@@ -1058,7 +1071,7 @@ How to read a set:
 
 | Key | PSI-MS | Definition | Consumer |
 | --- | --- | --- | --- |
-| `q_value` |  | The smallest false discovery rate at which this identification is accepted; lower is better. In layers per run; in var across the whole experiment. |  |
+| `q_value` |  | The smallest false discovery rate at which this identification is accepted; lower is better. Layers hold one value per observation (a run or the entire Custom entrapment submission). A var field holds one value across the experiment. |  |
 | `pep` |  | Posterior error probability: the probability that this single identification is wrong; lower is better. |  |
 | `library_q_value` |  | The q-value of the identification's spectral-library entry, built across all runs; lower is better. |  |
 | `quantification_q_value` |  | The smallest false discovery rate at which the signal quantified for this identification, such as its MS1 peak, is accepted as belonging to it; lower is better. In layers per run; in var across the whole experiment. |  |
@@ -1135,6 +1148,7 @@ How to read a set:
 | MetaMorpheus | 1.x | · | · | · | · | · | warn |
 | MSAngel | 2.x | · | · | · | · | · | warn |
 | pb_custom | any | · | · | · | · | · | warn |
+| pb_custom_entrapment | any | ✓ | · | · | · | · | pass |
 | PEAKS | 13 | · | · | · | · | · | warn |
 | ProlineStudio | 2.x | · | · | · | · | · | warn |
 | quantms | 1.x | · | · | · | · | · | warn |
@@ -1157,6 +1171,7 @@ How to read a set:
 |  | AlphaPept | 0.5 | `q_value` | peptidoform_ion |
 |  | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `PG_Q_Value` | protein |
 |  | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `Q_Value` | peptidoform_ion |
+|  | pb_custom_entrapment | any | `Q_Value` | peptidoform_ion |
 |  | Spectronaut | 15, 19–20, 21 | `EG_Qvalue` | peptidoform_ion |
 |  | Spectronaut | 19–20 | `PG_QValue_Run_Wise` | protein |
 |  | Spectronaut | 21 | `PG_QValue_Run_Wise` | protein |
@@ -1409,6 +1424,7 @@ How to read a set:
 | MetaMorpheus | 1.x | ✓ | ✓ | · | · | ✓ | pass |
 | MSAngel | 2.x | ✓ | · | ✓ | · | ✓ | warn |
 | pb_custom | any | ✓ | · | · | · | ✓ | warn |
+| pb_custom_entrapment | any | ✓ | · | · | · | ✓ | warn |
 | PEAKS | 13 | · | ✓ | · | · | ✓ | warn |
 | ProlineStudio | 2.x | ✓ | · | ✓ | · | ✓ | warn |
 | quantms | 1.x | · | ✓ | · | · | ✓ | warn |
@@ -1451,6 +1467,7 @@ How to read a set:
 |  | MetaMorpheus | 1.x | `Base_Sequence` | peptidoform_ion |
 |  | MSAngel | 2.x | `sequence` | peptidoform_ion |
 |  | pb_custom | any | `Sequence` | peptidoform_ion |
+|  | pb_custom_entrapment | any | `Peptide` | peptidoform_ion |
 |  | ProlineStudio | 2.x | `sequence` | peptidoform_ion |
 |  | Spectronaut | 15, 19–20, 21 | `PEP_StrippedSequence` | peptidoform_ion, peptidoform_fragment |
 
@@ -1508,6 +1525,7 @@ How to read a set:
 |  | MetaMorpheus | 1.x | `Precursor_Charge` | peptidoform_ion |
 |  | MSAngel | 2.x | `master_quant_peptide_ion_charge` | peptidoform_ion |
 |  | pb_custom | any | `Charge` | peptidoform_ion |
+|  | pb_custom_entrapment | any | `Charge` | peptidoform_ion |
 |  | PEAKS | 13 | `z` | peptidoform_ion |
 |  | ProlineStudio | 2.x | `master_quant_peptide_ion_charge` | peptidoform_ion |
 |  | quantms | 1.x | `PrecursorCharge` | peptidoform_ion |
@@ -1567,13 +1585,15 @@ How to read a set:
 - `vendor_` keys, for `--proteins vendor`: the proteins the vendor lists decide, as original ProteoBench does; the scorer ORs `vendor_contaminant` with `marked_contaminant`, the vendor's own mark
 - `decoy` and `marked_contaminant` rows only for vendors whose rule reads that mark; a vendor without a row marks none
 
+Custom entrapment supplies one global q-value per precursor. Its single observation exposes `layers.q_value` for scoring. The combined coverage check marks `pb_custom_entrapment` as failing the `vendor_proteins` requirement for quantification because the four-column upload has no protein IDs. Entrapment scoring uses the FASTA for labels and pairs.
+
 <!-- generated by scripts/coverage_tables.py: proteobench -->
 
 ### Keys
 
 | Key | PSI-MS | Definition | Consumer |
 | --- | --- | --- | --- |
-| `q_value` |  | The smallest false discovery rate at which this identification is accepted; lower is better. In layers per run; in var across the whole experiment. | [Reference](https://github.com/anndata-omics-bridge/apb-proteobench/blob/1387fd212f1c5495ff64b4f596ce41800a2946ce/src/apb_proteobench/entrapment.py#L31-L34) |
+| `q_value` |  | The smallest false discovery rate at which this identification is accepted; lower is better. Layers hold one value per observation (a run or the entire Custom entrapment submission). A var field holds one value across the experiment. | [Reference](https://github.com/anndata-omics-bridge/apb-proteobench/blob/1387fd212f1c5495ff64b4f596ce41800a2946ce/src/apb_proteobench/entrapment.py#L31-L34) |
 | `library_q_value` |  | The q-value of the identification's spectral-library entry, built across all runs; lower is better. | [Reference](https://github.com/anndata-omics-bridge/apb-proteobench/blob/1387fd212f1c5495ff64b4f596ce41800a2946ce/src/apb_proteobench/entrapment.py#L31-L34) |
 | `decoy` |  | The vendor marks the feature as a decoy; APB2 normalizes the mark to apb_Decoy. A vendor that marks no decoys has no row. | [Reference](https://github.com/anndata-omics-bridge/apb-proteobench/blob/1387fd212f1c5495ff64b4f596ce41800a2946ce/docs/configuration.md#fields-used-by-scoring) |
 | `matched_proteins` |  | The ';'-joined ids of the FASTA proteins containing the peptide. | [Reference](https://github.com/anndata-omics-bridge/apb-proteobench/blob/1387fd212f1c5495ff64b4f596ce41800a2946ce/docs/configuration.md#fields-used-by-scoring) |
@@ -1633,6 +1653,7 @@ How to read a set:
 | MetaMorpheus | 1.x | · | · | · | ✓ | ✓ | · | warn |
 | MSAngel | 2.x | · | · | · | · | ✓ | · | warn |
 | pb_custom | any | · | · | · | · | ✓ | · | warn |
+| pb_custom_entrapment | any | ✓ | · | · | · | · | · | fail |
 | PEAKS | 13 | · | · | · | · | ✓ | · | warn |
 | ProlineStudio | 2.x | · | · | · | · | ✓ | · | warn |
 | quantms | 1.x | · | · | · | ✓ | ✓ | · | warn |
@@ -1653,6 +1674,7 @@ How to read a set:
 | layers | AlphaDIA | 1.12 | `qval` | peptidoform_ion |
 |  | AlphaDIA | 2.x | `precursor_qval` | peptidoform_ion |
 |  | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `Q_Value` | peptidoform_ion |
+|  | pb_custom_entrapment | any | `Q_Value` | peptidoform_ion |
 |  | Spectronaut | 15, 19–20, 21 | `EG_Qvalue` | peptidoform_ion |
 | var | DIA-NN | 1.0–1.7, 1.8–1.9, 2.x | `Global_Q_Value` | peptidoform_ion |
 

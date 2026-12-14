@@ -12,6 +12,7 @@ MaxQuant,"1.5, 1.6, 2.x",^(1\.5|1\.6|2\.)
 MetaMorpheus,1.x,^1\.
 MSAngel,2.x,^2\..*
 pb_custom,any,^.*$
+pb_custom_entrapment,any,^.*$
 PEAKS,13,^13(?:\.|\s|$)
 ProlineStudio,2.x,^2\..*
 quantms,1.x,^v?1\..*
