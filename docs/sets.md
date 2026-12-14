@@ -12,7 +12,7 @@ Every packaged set, generated from `src/apb_catalog/data/` by `make docs-tables`
 | [`chromatography_alpha`](#chromatography_alpha) | Retention times, elution-peak bounds and peak widths, with the unit the software reports them in. | apb-export: QPX feature retention times in seconds for pMultiQC | 58 |
 | [`confidence_alpha`](#confidence_alpha) | How likely each identification, or the signal quantified for it, is correct: PEP and q-values per run and per feature. | apb-aggregate: confidence-weighted rollups rlm_confidence_case and rlm_confidence_precision<br>apb-export: the prolfqua target's qValue, pg_qValue and pg_qValue_experiment layers and the msmu target's q_value layer | 27 |
 | [`evidence_alpha`](#evidence_alpha) | How many peptides each protein group rests on, as the software counts them. | apb-export: the prolfqua_protein target's nr_children | 1 |
-| [`fasta_peptides_alpha`](#fasta_peptides_alpha) | apb-fasta's peptide verification, asked for by kind, once apb-fasta verify-peptides has run on the result. | apb-export: the FASTA columns of its prolfqua, exploreDE, AlphaPeptTools and QFeatures exports and its contaminant flag<br>apb-aggregate: the proteotypic filter<br>apb-proteobench: species and contaminants | 28 |
+| [`fasta_peptides_alpha`](#fasta_peptides_alpha) | apb-fasta's peptide verification, asked for by kind, once apb-fasta verify-peptides has run on the result. | apb-export: the FASTA columns of its prolfqua, exploreDE, AlphaPeptTools and QFeatures exports and its contaminant flag<br>apb-aggregate: the proteotypic filter<br>apb-proteobench: species and contaminants | 30 |
 | [`fasta_proteins_alpha`](#fasta_proteins_alpha) | apb-fasta's protein annotation, asked for by kind, once apb-fasta merge-annotations has run on the result. | apb-export: gene names, descriptions and organisms in its Perseus, exploreDE and ProteoPy exports, protein and ion level | 8 |
 | [`identity_alpha`](#identity_alpha) | Each feature's vendor sequence, modifications and charge, so an export or a comparison reads the vendor's value instead of parsing ProForma. | apb-export: the MSstats, msmu and QPX targets' precursor charge | 64 |
 | [`obs_annotation_alpha`](#obs_annotation_alpha) | Each run's group and subject, whichever sample table supplied them. | apb-export: export rules ask for sample groups and subjects | 7 |
@@ -1271,6 +1271,7 @@ How to read a set:
 | `fasta_matching_protein_ids` |  | apb-fasta's peptide verification: The ';'-joined FASTA ids of the matching proteins. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
 | `fasta_matching_organisms` |  | apb-fasta's peptide verification: Sorted, ';'-joined organism mnemonics of the matching proteins, e.g. HUMAN;YEAST. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
 | `fasta_matches_contaminant` |  | apb-fasta's peptide verification: A matching FASTA protein is a contaminant. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
+| `is_proteotypic` |  | apb-fasta's peptide verification: The peptide matches exactly one protein of the FASTA; null when it matches none. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
 | `reported_member_organisms` |  | apb-fasta's peptide verification: Sorted, ';'-joined organism mnemonics of the reported members found; null when the level reports no protein group. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
 | `reported_members_contaminant` |  | apb-fasta's peptide verification: A reported member found in the FASTA is a contaminant; null when the level reports no protein group. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
 | `reported_leading_id` |  | apb-fasta's peptide verification: FASTA id of the leading protein, the first member of protein_assignment. | [Reference](https://github.com/anndata-omics-bridge/apb-fasta/blob/main/docs/results.md#peptide-verification) |
@@ -1289,6 +1290,7 @@ How to read a set:
 | `fasta_matching_protein_ids` | varm | optional | · | optional | · |
 | `fasta_matching_organisms` | varm | optional | · | optional | · |
 | `fasta_matches_contaminant` | varm | optional | · | optional | · |
+| `is_proteotypic` | varm | optional | · | optional | · |
 | `reported_member_organisms` | varm | optional | · | optional | · |
 | `reported_members_contaminant` | varm | optional | · | optional | · |
 | `reported_leading_id` | varm | optional | · | optional | · |
@@ -1307,6 +1309,7 @@ How to read a set:
 | `fasta_matching_protein_ids` | varm | apb-fasta | after `apb-fasta verify-peptides` | `fasta_validation.fasta_matching_protein_ids` | peptide, peptidoform_ion |
 | `fasta_matching_organisms` | varm | apb-fasta | after `apb-fasta verify-peptides` | `fasta_validation.fasta_matching_organisms` | peptide, peptidoform_ion |
 | `fasta_matches_contaminant` | varm | apb-fasta | after `apb-fasta verify-peptides` | `fasta_validation.fasta_matches_contaminant` | peptide, peptidoform_ion |
+| `is_proteotypic` | varm | apb-fasta | after `apb-fasta verify-peptides` | `fasta_validation.is_proteotypic` | peptide, peptidoform_ion |
 | `reported_member_organisms` | varm | apb-fasta | after `apb-fasta verify-peptides` | `fasta_validation.reported_member_organisms` | peptide, peptidoform_ion |
 | `reported_members_contaminant` | varm | apb-fasta | after `apb-fasta verify-peptides` | `fasta_validation.reported_members_contaminant` | peptide, peptidoform_ion |
 | `reported_leading_id` | varm | apb-fasta | after `apb-fasta verify-peptides` | `fasta_validation.reported_leading_id` | peptide, peptidoform_ion |
