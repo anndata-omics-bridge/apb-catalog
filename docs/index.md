@@ -49,3 +49,7 @@ APB2 rules can mark a column with a [semantic role](https://anndata-omics-bridge
 - APB2's parse rules are read only when the catalog is written; at runtime it reads its own tables
 - Lookups never transform values; the consumer reads the field it is handed
 - A snapshot of every lookup can be stored in the result, readable without this package
+
+## Help and contributions
+
+Witold Wolski maintains APB Catalog. [Ask a usage question or report a bug](https://github.com/anndata-omics-bridge/apb-catalog/issues) on GitHub. [Contributing](https://github.com/anndata-omics-bridge/apb-catalog/blob/main/CONTRIBUTING.md) covers development setup, local tests and pull requests. All participants follow the [code of conduct](https://github.com/anndata-omics-bridge/apb-catalog/blob/main/CODE_OF_CONDUCT.md).

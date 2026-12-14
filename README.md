@@ -35,7 +35,7 @@ The default install supports name lookups and HDF5 results (`.h5ad` and `.h5mu`)
 ```python
 from apb_catalog.api import DataCatalog
 
-ion = DataCatalog(parsed, "confidence").levels["peptidoform_ion"]  # parsed: an apb2 ParsedLevels result
+ion = DataCatalog(parsed, "confidence_alpha").levels["peptidoform_ion"]  # parsed: an apb2 ParsedLevels result
 ion.layers.keys()                  # {'pep', 'q_value'}
 pep = ion.layers.get("pep")        # runs × ions, numpy; None when the vendor reports no PEP
 ion.layers.name("pep")             # MaxQuant 'PEP', Spectronaut 'EG_PEP', DIA-NN 'PEP'
@@ -52,12 +52,16 @@ apb-catalog check SET_NAME --format tsv --output coverage.tsv   # one long table
 apb-catalog check SET_NAME --with apb-fasta                 # count fields apb-fasta writes after conversion
 ```
 
+## Help and contributions
+
+Witold Wolski maintains APB Catalog. [Ask a usage question or report a bug](https://github.com/anndata-omics-bridge/apb-catalog/issues) on GitHub. [Contributing](https://github.com/anndata-omics-bridge/apb-catalog/blob/main/CONTRIBUTING.md) covers development setup, local tests and pull requests. All participants follow the [code of conduct](https://github.com/anndata-omics-bridge/apb-catalog/blob/main/CODE_OF_CONDUCT.md).
+
 ## Development
 
 `uv sync` installs apb2 from a sibling checkout at `../apb2` (`[tool.uv.sources]` in `pyproject.toml`); clone [apb2](https://github.com/anndata-omics-bridge/apb2) next to this repository first.
 
 ```bash
-uv sync --group dev
+uv sync --group dev --group docs
 make check
 .venv/bin/pre-commit install --hook-type pre-commit --hook-type pre-push
 ```

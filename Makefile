@@ -51,7 +51,14 @@ docs:  ## Build user documentation with strict warnings
 check:  ## Run every merge-blocking quality gate
 	$(MAKE) format-check lint typecheck deps test build docs
 
-check-full: check  ## Run every pre-push quality gate
+check-full: check  ## Resolve a DIA-NN field using the installed wheel outside the checkout
+	@set -eu; \
+	wheel="$(CURDIR)/dist/apb_catalog-$$(uv version --short)-py3-none-any.whl"; \
+	cd "$${TMPDIR:-/tmp}"; \
+	output=$$(uv run --isolated --no-project --python "$(CURDIR)/$(VENV_BIN)/python" \
+		--with "$$wheel" apb-catalog meaning confidence_alpha --format csv \
+		--software DIA-NN --software-version 2.2.0); \
+	printf '%s\n' "$$output" | grep -F 'DIA-NN,2.x,peptidoform_ion,layers,,Q_Value,q_value,'
 
 clean:  ## Remove generated build and quality artifacts
 	$(VENV_BIN)/python -c "import shutil; [shutil.rmtree(path, ignore_errors=True) for path in ('build', 'dist', 'public', '.pytest_cache', '.ruff_cache')]"

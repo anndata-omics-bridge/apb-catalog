@@ -216,7 +216,31 @@ A set's requirement rows say how strongly a consumer needs a key on a level. `en
 | `needs` | What to run before a plugin set's field exists, such as `apb-fasta verify-peptides` |
 | `verdict` | `fail` when a `required` field is missing, `warn` when a `recommended` one is, `pass` otherwise, a missing `optional` field included; null without requirements |
 
+### Find the DIA-NN q-value
+
+List the installed sets, inspect the mappings in `confidence_alpha`, then check which DIA-NN fields supply a q-value at the ion level.
+
+```python
+from apb_catalog.api import catalog_table, rule_coverage, sets
+
+print(sets().select("set", "purpose"))
+print(catalog_table("confidence_alpha").filter(source="DIA-NN").select("version", "name", "key"))
+ions = rule_coverage("confidence_alpha").filter(
+    software="DIA-NN", version="2.x", level="peptidoform_ion", key="q_value"
+)
+print(ions.select("slot", "name"))
+```
+
+For DIA-NN 2.x, `Q_Value` is a layer with a value per run and ion. `Global_Q_Value` is a column in `var` with one value per ion across runs.
+
 ## Command line
+
+Inspect the same mappings for DIA-NN 2.2.0, then export the entries for all software in the confidence set as CSV.
+
+```bash
+apb-catalog meaning confidence_alpha --software DIA-NN --software-version 2.2.0
+apb-catalog table confidence_alpha --output confidence.csv
+```
 
 | Command | Prints |
 | --- | --- |

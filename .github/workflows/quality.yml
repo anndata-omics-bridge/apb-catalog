@@ -88,4 +88,4 @@ jobs:
         run: uv sync --group dev --group docs
 
       - name: Run complete quality gate
-        run: make check
+        run: make check-full

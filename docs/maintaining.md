@@ -128,4 +128,5 @@ The loader runs `schema.sql` in an in-memory SQLite database and loads the packa
 | `make versions` | Rewrites `versions.csv` from APB2's packaged rules |
 | `make bundle` | Builds the language bundle (catalog tables) and its test bundle (expected answers, synthetic results) into `build/`; a release attaches both, and `make update-bundle` in apbCatalogR ships them there |
 | `make check` | Format, lint, types, dependencies, tests, build and documentation |
+| `make check-full` | All of `make check`, then resolve a DIA-NN q-value with the installed wheel outside the checkout |
 | `apb-catalog check SET_NAME` | Every packaged rule level against one set's requirements |

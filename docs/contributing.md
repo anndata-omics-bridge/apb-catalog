@@ -1,5 +1,7 @@
 # Contributing
 
+For help with a lookup or to report a bug, [open an issue](https://github.com/anndata-omics-bridge/apb-catalog/issues). See the [contributor guide](https://github.com/anndata-omics-bridge/apb-catalog/blob/main/CONTRIBUTING.md) for development setup, tests and pull requests.
+
 The catalog can be extended to suit your application. New terms are supported by adding catalog entries, without changing APB2's parser, and you are welcome to create sets of your own. Together with APB2's tested parsing rules, the catalog is meant as a community resource on what quantification software reports and how applications use it.
 
 ## What a set is
@@ -164,4 +166,4 @@ A key names one meaning, the one an app asks for by name; one column with two me
 
 - See what exists in the [catalog viewer](https://apps-dev.bfabric.org/proteobridge/apb-catalog/) and on [Sets](sets.md)
 - Open an [issue](https://github.com/anndata-omics-bridge/apb-catalog/issues) naming your application, the terms it needs and how strongly
-- A pull request runs `make check`, whose tests compare every entry with APB2's packaged rules
+- A pull request runs `make check-full`, which checks the catalog against APB2's packaged rules and tests the installed wheel
